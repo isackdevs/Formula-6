@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createSepangFlyover} from './sepangFlyover';
 import OPEN_IMG from './assets/opening.jpg';
 import OPEN_VID from './assets/opening.mp4';
 import playVid from './assets/play.mp4';
@@ -149,7 +150,8 @@ const scr={menu,settings:sett,play:plays,start:{v:menu.v,items:[],liveAt:0}};let
 function go(to){cur=to;menu.stage.visible=to==='menu'||to==='play';sett.stage.visible=to==='settings';plays.stage.visible=to==='play';dim.visible=to==='play';popT=0;if(to==='play'){menu.items.forEach(b=>{b.h_=0;b.ring.material.opacity=0;if(b.clone)b.clone.visible=false;});plays.v.currentTime=0;plays.v.play().catch(()=>{});}else plays.v.pause();
  if(to==='settings'){sett.v.currentTime=0;sett.v.play().catch(()=>{});}
  else{sett.v.pause();}
- backBtn.style.display=to!=='menu'?'block':'none';sel=-1;
+ backBtn.style.display=to==='play'||to==='settings'?'block':'none';sel=-1;
+ hint.style.display=to==='flyover'?'none':'';
  hint.textContent=to==='play'?'Hover a mode and click it. They do nothing yet. Esc or Back closes this.':to==='settings'?'Drag the slider, tick a weather option, toggle the halo. Esc goes back.':'Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.';}
 listen(backBtn,'click',()=>go('menu'));
 function begin(){if(cur!=='start')return;cur='menu';kbd=false;startG.visible=false;menu.stage.visible=true;[menu,sett,plays].forEach(s=>{s.v.muted=false;s.v.volume=state.vol;});menu.v.currentTime=0;menu.v.play().catch(()=>{});hint.textContent='Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.';hint.style.display='';}
@@ -158,9 +160,10 @@ listen(menu.v,'loadedmetadata',()=>{if(cur==='start')menu.v.currentTime=Math.max
 listen(menu.v,'ended',()=>{});
 
 let S=1,mx=-1e4,my=-1e4,sel=-1,kbd=false,par=0,drag=false;
+let flyover=null,flyoverStart=0;
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);
  cam.left=-w/2;cam.right=w/2;cam.top=h/2;cam.bottom=-h/2;cam.updateProjectionMatrix();
- S=Math.min(w/VW,h/VH)*1.02;[menu,sett].forEach(s=>s.stage.scale.setScalar(S));plays.stage.scale.setScalar(S*PSC);startG.scale.setScalar(S);dim.scale.set(w,h,1);bgU.res.value.set(w,h);}
+ S=Math.min(w/VW,h/VH)*1.02;[menu,sett].forEach(s=>s.stage.scale.setScalar(S));plays.stage.scale.setScalar(S*PSC);startG.scale.setScalar(S);dim.scale.set(w,h,1);bgU.res.value.set(w,h);flyover?.resize(w,h);}
 listen(window,'resize',resize);resize();
 
 const A=()=>scr[cur];
@@ -172,12 +175,13 @@ let ac;function blip(f=660){try{ac=ac||new (window.AudioContext||window.webkitAu
 function press(i){const it=A().items[i];if(!it||!live())return;it.k=0;it.act();blip(520+i*90);}
 function setVol(){state.vol=Math.max(0,Math.min(1,(vx()-slider.x0)/trackW));}
 listen(cv,'pointermove',e=>{mx=e.clientX;my=e.clientY;kbd=false;par=(e.clientX/innerWidth-.5)*.06;if(drag)setVol();});
-listen(cv,'pointerdown',e=>{mx=e.clientX;my=e.clientY;kbd=false;if(cur==='start'){begin();return;}const m=scr.menu.v;if(m.paused&&!m.ended&&cur==='menu')m.play();
+listen(cv,'pointerdown',e=>{mx=e.clientX;my=e.clientY;kbd=false;if(cur==='start'){begin();return;}if(cur==='flyover')return;const m=scr.menu.v;if(m.paused&&!m.ended&&cur==='menu')m.play();
  if(cur==='play'&&live()&&(vx()<-16||vx()>VW+16||vy()<-16||vy()>VH+16)){go('menu');return;}if(onSlider()){drag=true;cv.setPointerCapture(e.pointerId);setVol();return;}press(hit());});
 const endDrag=()=>{if(drag){drag=false;blip(700);}};
 listen(cv,'pointerup',endDrag);listen(cv,'pointercancel',endDrag);
 listen(cv,'pointerleave',()=>{if(!drag)mx=my=-1e4;});
 listen(window,'keydown',e=>{if(cur==='start'){if(!['Shift','Control','Alt','Meta','CapsLock'].includes(e.key)){begin();e.preventDefault();}return;}
+ if(cur==='flyover')return;
  if(e.key==='r'||e.key==='R'){A().v.currentTime=0;A().v.play();return;}
  if(e.key==='Escape'&&cur!=='menu'){go('menu');return;}
  if(!live())return;
@@ -198,6 +202,8 @@ const loadLbl=root.querySelector('#loadlbl');
 const loadPct=root.querySelector('#loadpct');
 const cinScr=root.querySelector('#cinscr');
 const cinVid=root.querySelector('#cinvid');
+const flyoverUI=root.querySelector('#flyover');
+const flyoverShade=root.querySelector('#flyover-shade');
 loadImg.src=OPEN_IMG;
 cinVid.src=OPEN_VID;
 
@@ -245,7 +251,7 @@ function playCinematic(){
     cinScr.style.opacity='0';
     cinScr.style.background='transparent';
     loadScr.style.display='none';
-    go('menu');
+    startFlyover();
   };
   listen(cinVid,'playing',onPlaying,{once:true});
   listen(cinVid,'ended',finish,{once:true});
@@ -255,11 +261,36 @@ function playCinematic(){
   });
 }
 
+function startFlyover(){
+  flyover??=createSepangFlyover();
+  flyover.resize(innerWidth,innerHeight);
+  flyoverStart=performance.now();
+  go('flyover');
+  flyoverUI.classList.remove('is-exiting');
+  flyoverShade.style.opacity='1';
+  flyoverUI.style.display='block';
+  // Let the first aerial frame render before fading in from the cinematic.
+  flyoverUI.getBoundingClientRect();
+  raf(()=>{flyoverShade.style.opacity='0';});
+  later(()=>{flyoverUI.classList.add('is-exiting');flyoverShade.style.opacity='1';},5500);
+  later(()=>{
+    go('menu');
+    flyoverShade.style.opacity='0';
+    later(()=>{flyoverUI.style.display='none';},500);
+  },6000);
+}
+
 let last=performance.now();
 function frame(now){
  if(disposed)return;
  const dt=Math.min((now-last)/1000,.05);last=now;
  bgU.t.value+=dt;bgU.px.value+=(par-bgU.px.value)*.05;
+ if(cur==='flyover'){
+  flyover.update(now-flyoverStart);
+  renderer.render(flyover.scene,flyover.camera);
+  raf(frame);
+  return;
+ }
  if(cur==='play'){popT=Math.min(1,popT+dt/.22);const e=1-Math.pow(1-popT,3);plays.stage.scale.setScalar(S*PSC*(.86+.14*e));dim.material.opacity=.5*e;}
  if(cur==='start')promptM.material.opacity=.55+.45*Math.sin(now/450);
  if(state.vol!==lastV){lastV=state.vol;[menu.v,sett.v,plays.v].forEach(v=>v.volume=state.vol);}
@@ -303,6 +334,7 @@ raf(frame);
       materials.forEach(m=>m?.dispose());
     });
     [menu.tex,sett.tex,plays.tex,ltex,promptM.material.map].forEach(t=>t.dispose());
+    flyover?.dispose();
     renderer.dispose();
     ac?.close();
   };

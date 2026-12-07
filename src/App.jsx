@@ -18,6 +18,10 @@ export default function App(){
       </div>
     </div>
     <div id="cinscr"><video id="cinvid" playsInline /></div>
+    <div id="flyover" aria-label="Aerial view of Sepang International Circuit">
+      <div className="flyover-label"><span>F6 / MALAYSIA</span><strong>SEPANG INTERNATIONAL CIRCUIT</strong><small>AERIAL FLYOVER</small></div>
+      <div id="flyover-shade" />
+    </div>
     <button id="back" type="button">Back</button>
     <div id="hint">Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.</div>
   </main>;
