@@ -14,6 +14,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #loadprogress{position:fixed;bottom:clamp(12px,2vh,24px);left:50%;transform:translateX(-50%);width:min(600px,82vw);text-align:center}
 #cinscr{z-index:101;background:transparent;opacity:0;transition:opacity .65s ease}
 #cinvid{display:block;height:auto;object-fit:contain}
+#flyover{display:none;position:fixed;inset:0;z-index:102;pointer-events:none;color:#fff;font-family:"Trebuchet MS",system-ui,sans-serif}
+.flyover-label{position:absolute;left:clamp(20px,4vw,72px);bottom:clamp(24px,6vh,72px);z-index:1;display:flex;flex-direction:column;gap:7px;text-shadow:0 2px 12px #000;transition:opacity .4s}
+.flyover-label span{font-size:13px;font-weight:900;letter-spacing:.28em;color:#ff5650}
+.flyover-label strong{font-size:clamp(22px,3vw,46px);letter-spacing:.09em;line-height:1.05}
+.flyover-label small{font-size:12px;font-weight:700;letter-spacing:.36em;color:#e7e7dc}
+#flyover.is-exiting .flyover-label{opacity:0}
+#flyover-shade{position:fixed;inset:0;z-index:2;background:#000;opacity:1;transition:opacity .5s ease}
 
 #loadlbl{font:700 18px/1 "Trebuchet MS",system-ui,sans-serif;color:#ccc;letter-spacing:.12em;margin-bottom:14px}
 #loadtrack{background:#1a1a1a;border-radius:999px;height:10px;overflow:hidden;border:1px solid #333}
