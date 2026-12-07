@@ -1,0 +1,21 @@
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#cfdcd2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#cfdcd2}}
+:root[data-theme="dark"]{--bg:#cfdcd2}
+html,body,#root,#root main{margin:0;width:100%;height:100%;background:var(--bg);overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#back{display:none;position:fixed;left:calc(14px + env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));font:700 15px/1 "Trebuchet MS",system-ui,sans-serif;padding:10px 20px;color:#111;background:#ffe600;border:4px solid #c4161c;border-radius:6px;cursor:pointer}
+#back:hover,#back:focus-visible{outline:4px solid #ffd400;outline-offset:3px}
+#hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;font:600 13px/1.2 "Trebuchet MS",system-ui,sans-serif;color:#2c3a2c;opacity:.7;pointer-events:none}
+/* Both media elements share the same centered frame so the logo does not jump. */
+#loadscr,#cinscr{display:none;position:fixed;inset:0;background:#000;z-index:100;align-items:center;justify-content:center}
+#mediaframe,#cinvid{width:min(680px,92vw,106.666vh);aspect-ratio:16/9}
+#mediaframe{position:relative}
+#loadimg{display:block;width:100%;height:100%;object-fit:contain}
+#loadprogress{position:absolute;top:calc(100% + 40px);left:50%;transform:translateX(-50%);width:min(500px,80vw);text-align:center}
+#cinscr{z-index:101;background:transparent;opacity:0;transition:opacity .65s ease}
+#cinvid{display:block;height:auto;object-fit:contain}
+
+#loadlbl{font:700 18px/1 "Trebuchet MS",system-ui,sans-serif;color:#ccc;letter-spacing:.12em;margin-bottom:14px}
+#loadtrack{background:#1a1a1a;border-radius:999px;height:10px;overflow:hidden;border:1px solid #333}
+#loadbar{height:100%;width:0%;background:linear-gradient(90deg,#c4161c,#ff4444);border-radius:999px;transition:none}
+#loadpct{font:600 13px/1 "Trebuchet MS",system-ui,sans-serif;color:#666;margin-top:10px}
