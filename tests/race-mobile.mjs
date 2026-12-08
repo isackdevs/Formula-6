@@ -38,6 +38,9 @@ await new Promise(resolve=>setTimeout(resolve,500));
 assert(messages.some(m=>m.type==='race-ready'),'Mobile LOD and textures load');
 assert(vm.runInContext('touchDisplay',ctx),'The mobile branch is active');
 assert(vm.runInContext('ai.parts[0].mesh.geometry.index.count < car.children[0].children[0].children[0].geometry.index.count',ctx),'Mobile uses reduced Mercedes geometry');
+assert(vm.runInContext('ai.haloParts.some(mesh=>mesh.geometry.index.count===1698*3)',ctx),'Mobile halo state also includes the separated round head');
+assert(vm.runInContext("ai.parts.find(part=>part.mesh.userData.materialName==='mercedes_paint.007'&&!ai.haloParts.includes(part.mesh)).mesh.geometry.index.count",ctx)>1000,'The rest of the mobile car paint remains');
+assert(vm.runInContext("ai.parts.find(part=>part.mesh.userData.materialName==='mercedes_paint.007'&&!ai.haloParts.includes(part.mesh)).mesh.geometry.index.count < RACE_LOD['0:8'][1]",ctx),'The raw mobile paint LOD no longer contains a second unhideable round head');
 assert(vm.runInContext('BASE*rsc',ctx)<=1,'Initial mobile render scale avoids expensive full-device DPR');
 for(const fn of listeners.message||[])fn({origin:'http://localhost',data:{type:'start-race'}});
 let now=0;
@@ -62,4 +65,6 @@ touch('touchcancel',[first]);assert.equal(vm.runInContext('touchK.w||touchK.a',c
 for(const fn of listeners.message||[])fn({origin:'http://localhost',data:{type:'race-config',settings:{multiplayer:{self:'first',host:'first',npcs:false,laps:1,startAt:Date.now()+65000,players:[{id:'first',name:'FIRST'},{id:'second',name:'SECOND'}]}}}});
 assert.equal(vm.runInContext('remoteMeshes.length',ctx),vm.runInContext('ai.parts.length',ctx),'Mobile peers reuse the real Mercedes meshes');
 assert(vm.runInContext('remoteMeshes[0].mesh.geometry===ai.parts[0].mesh.geometry',ctx),'Remote car shares the mobile Mercedes LOD geometry');
+for(const fn of listeners.message||[])fn({origin:'http://localhost',data:{type:'race-config',settings:{halo:false}}});
+assert(vm.runInContext('remoteMeshes.filter(part=>part.mesh.userData.haloPart).every(part=>!part.mesh.visible)',ctx),'Halo Off hides the black shell on remote cars too');
 console.log('Mobile race passed: reduced geometry, wheel-height cockpit, simultaneous gas/steer and independent release.');

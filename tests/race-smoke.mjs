@@ -79,10 +79,17 @@ assert(vm.runInContext('haloMast?.geometry.index.count',context)>0,'Remaining ma
 assert.equal(vm.runInContext('haloMast.visible',context),false,'Halo off hides the mast too');
 assert(vm.runInContext('haloDetails.length',context)>=2,'Centre cockpit fragments are separated from body materials');
 assert.equal(vm.runInContext('haloDetails.every(mesh=>!mesh.visible)',context),true,'Halo off hides cockpit fragments as well');
+assert.equal(vm.runInContext('haloDetails.filter(mesh=>mesh.userData.driverHead).length',context),1,'The dark round head is separated from the permanent body');
+assert.equal(vm.runInContext('haloDetails.find(mesh=>mesh.userData.driverHead).visible',context),false,'Halo Off hides the remaining black sphere');
+assert.equal(vm.runInContext('haloDetails.find(mesh=>mesh.userData.driverHead).geometry.index.count',context),1698*3,'Only the round head shell is removed, not the Mercedes body');
+assert(vm.runInContext("car.children[0].children[0].children.find(mesh=>mesh.userData.lodKey==='0:8').geometry.index.count",context)>30000,'The main Mercedes paint still renders');
 assert(vm.runInContext("haloDetails.some(mesh=>mesh.userData.materialName==='mercedes_carbon1.007')",context),
   'Halo carbon fasteners must be separate from the permanent car body');
 assert(vm.runInContext("car.children[0].children[0].children.filter(mesh=>mesh.userData.materialName==='mercedes_carbon1.007'&&mesh.userData.haloPart).every(mesh=>!mesh.visible)",context),
   'The halo-off setting must hide the previously detached carbon fasteners');
+vm.runInContext('settings.halo=true;applySettings()',context);
+assert.equal(vm.runInContext('haloDetails.find(mesh=>mesh.userData.driverHead).visible',context),true,'Turning Halo back on restores the original complete Mercedes');
+vm.runInContext('settings.halo=false;applySettings()',context);
 assert(vm.runInContext('ai.haloParts.length',context)>=2,'NPC halo includes both painted shell and mast');
 assert.equal(vm.runInContext('ai.haloParts.every(mesh=>!mesh.visible)',context),true,'Halo off also hides every NPC halo remnant');
 message({type:'prepare-race'});

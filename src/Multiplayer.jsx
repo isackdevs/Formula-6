@@ -21,6 +21,7 @@ export const timingCode=name=>{
 export default function Multiplayer({root}){
  const socket=useRef(null),pingTimer=useRef(null),racing=useRef(false),knownFriends=useRef('');
  const [retry,setRetry]=useState(0);
+ const [disconnectNotice,setDisconnectNotice]=useState(null);
  const [connected,setConnected]=useState(false),[lobby,setLobby]=useState(null),[online,setOnline]=useState([]),[invite,setInvite]=useState(null),[joinCode,setJoinCode]=useState(''),[view,setView]=useState('home');
  const [incoming,setIncoming]=useState([]),[outgoing,setOutgoing]=useState([]),[confirmFriend,setConfirmFriend]=useState(null);
  const [open,setOpen]=useState(false),[menu,setMenu]=useState(false),[user,setUser]=useState(null),[profile,setProfile]=useState(null),[friends,setFriends]=useState([]),[editing,setEditing]=useState(false),[form,setForm]=useState(blank),[picture,setPicture]=useState(null),[add,setAdd]=useState(false),[friendName,setFriendName]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -65,16 +66,21 @@ export default function Multiplayer({root}){
    else if(m.type==='left'){setLobby(null);setView('home')}
    else if(m.type==='invite'){setInvite(m);setOpen(true);setView('home')}
    else if(m.type==='race_start'){
-    racing.current=true;setOpen(false);setInvite(null);
+    racing.current=true;setDisconnectNotice(null);setOpen(false);setInvite(null);
     root.current?.dispatchEvent(new CustomEvent('f6-start-multiplayer',{detail:{...m,self:user.id}}));
    }else if(m.type==='snapshot')root.current?.dispatchEvent(new CustomEvent('f6-multi-snapshot',{detail:m}));
    else if(m.type==='pong')root.current?.dispatchEvent(new CustomEvent('f6-multi-ping',{detail:Math.max(0,Date.now()-m.sent)}));
    else if(m.type==='race_finished'){racing.current=false;setMessage(`${m.winner} won the race!`);root.current?.dispatchEvent(new CustomEvent('f6-multi-finished',{detail:m.winner}))}
-   else if(m.type==='race_ended'){racing.current=false;setLobby(null);setMessage(m.reason);root.current?.dispatchEvent(new Event('f6-multi-ended'))}
+   else if(m.type==='race_ended'){
+    const interrupted=racing.current;
+    racing.current=false;setLobby(null);setOpen(false);setMessage(m.reason);
+    if(interrupted)setDisconnectNotice('The other driver left the server. Your multiplayer race has ended.');
+    root.current?.dispatchEvent(new Event('f6-multi-ended'));
+   }
    else if(m.type==='error'||m.type==='notice')setMessage(m.message);
   };
   ws.onerror=()=>setMessage('Multiplayer is temporarily unavailable. Tap Try Again in a moment.');
-  ws.onclose=()=>{clearInterval(pingTimer.current);if(!stopped){setConnected(false);setOnline([]);setLobby(null);setMessage('Multiplayer disconnected. Tap Try Again.');if(racing.current){racing.current=false;root.current?.dispatchEvent(new Event('f6-multi-ended'))}}};
+  ws.onclose=()=>{clearInterval(pingTimer.current);if(!stopped){setConnected(false);setOnline([]);setLobby(null);setMessage('Multiplayer disconnected. Tap Try Again.');if(racing.current){racing.current=false;setOpen(false);setDisconnectNotice('Your connection to the multiplayer server was lost.');root.current?.dispatchEvent(new Event('f6-multi-ended'))}}};
   const raceState=e=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'state',position:e.detail.position,npcs:e.detail.npcs}))};
   const leaveRace=()=>{racing.current=false;if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'leave'}))};
   root.current?.addEventListener('f6-race-state',raceState);root.current?.addEventListener('f6-multi-leave',leaveRace);
@@ -140,6 +146,17 @@ export default function Multiplayer({root}){
   <div className="profileActions"><button disabled={busy} type="submit">SAVE PROFILE</button>{profile&&<button type="button" onClick={()=>setEditing(false)}>CANCEL</button>}</div>
  </form>;
  return <>
+  {disconnectNotice&&<div className="raceDisconnectBackdrop">
+   <section className="raceDisconnectPanel" role="alertdialog" aria-modal="true" aria-labelledby="raceDisconnectTitle" aria-describedby="raceDisconnectBody">
+    <div className="raceDisconnectSurface">
+     <button className="raceDisconnectClose" type="button" aria-label="Close disconnect message" onClick={()=>setDisconnectNotice(null)}>×</button>
+     <h2 id="raceDisconnectTitle">YOU HAVE BEEN DISCONNECTED</h2>
+     <strong>ERROR CODE: DX281</strong>
+     <p id="raceDisconnectBody">You may have been kicked out of the server, have poor internet, or the other side has left the game. If this keeps happening, your device may be too old.</p>
+     <p className="raceDisconnectReason">{disconnectNotice}</p>
+    </div>
+   </section>
+  </div>}
   {menu&&user&&<div className="titleProfile"><span>{profile?`@${profile.username} · #${profile.racing_number}`:'PROFILE SETUP AVAILABLE'}</span><button onClick={()=>{setOpen(true);setEditing(true)}}>{profile?'EDIT PROFILE':'SET UP PROFILE'}</button>{profile&&incoming.length>0&&<button className="requestBadge" onClick={()=>{setOpen(true);setEditing(false);setView('requests')}}>FRIEND REQUESTS · {incoming.length}</button>}<button onClick={logout}>LOG OUT</button></div>}
   {open&&<div className="multiBackdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget){setConfirmFriend(null);setOpen(false);setEditing(false);setAdd(false)}}}>
    <section className="multiPanel" role="dialog" aria-modal="true" aria-label="Multiplayer">
