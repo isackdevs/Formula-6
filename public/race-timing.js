@@ -1,15 +1,15 @@
 // Use the supplied timing screenshot as the panel artwork; these transparent
 // live data rows glide over it when drivers change positions.
 const RaceTiming=class {
- constructor(node,ai){
-  this.node=node;this.ai=ai;this.lastRanks=new Map();this.nextDraw=0;
-  this.drivers=[{id:'YOU',slot:13},...ai.bots];
+ constructor(node,ai,peers=[]){
+  this.node=node;this.ai=ai;this.peers=peers;this.lastRanks=new Map();this.nextDraw=0;
+  this.drivers=[{id:'YOU',slot:13},...ai.bots,...peers];
   this.rows=new Map();
   for(const driver of this.drivers){
    const row=document.createElement('div');row.className='timingRow'+(driver.id==='YOU'?' player':'');
    const number=document.createElement('b');number.className='timingPosition';
    const star=document.createElement('span');star.className='timingStar';star.textContent='☮';
-   const name=document.createElement('strong');name.className='timingName';name.textContent=driver.id;
+   const name=document.createElement('strong');name.className='timingName';name.textContent=driver.label||driver.id;
    const gap=document.createElement('span');gap.className='timingGap';
    const trend=document.createElement('span');trend.className='timingTrend';
    const team=document.createElement('span');team.className='timingTeam';team.textContent='M';
@@ -22,7 +22,7 @@ const RaceTiming=class {
  draw(playerMeters,elapsed,force=false){
   if(!force&&elapsed<this.nextDraw)return;
   this.nextDraw=elapsed+.15;
-  const standings=[{id:'YOU',s:playerMeters,speed:0,slot:13},...this.ai.bots];
+  const standings=[{id:'YOU',s:playerMeters,speed:0,slot:13},...this.ai.bots,...this.peers];
   standings.sort((a,b)=>b.s-a.s||a.slot-b.slot);
   const lead=standings[0].s;
   const leadSpeed=Math.max(24,standings[0].speed||60);

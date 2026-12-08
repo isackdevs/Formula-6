@@ -64,3 +64,5 @@ button{font:800 15px system-ui,sans-serif;cursor:pointer;touch-action:none}butto
 @keyframes pauseCardIn{from{opacity:0;transform:translateY(25px) scale(.93)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes pauseItemIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#pauseMenu:not([hidden]),#pauseMenu:not([hidden]) .pauseCard,#pauseMain:not([hidden]) button,#pauseSettings:not([hidden])>*{animation:none}.pauseCard button,#pauseButton{transition:none}}
+
+#racePing:not([hidden]){right:14px;top:118px;z-index:7;padding:5px 9px;border-radius:5px;background:#07141fdc;color:#36dfbf;font:800 14px system-ui}#racePing.slow{color:#ff6868}

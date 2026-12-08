@@ -48,7 +48,7 @@ export default function App(){
       </div>
     </div>
     <div id="cinscr" onContextMenu={event=>event.preventDefault()}><video id="cinvid" playsInline /></div>
-    <div id="gridscr" onContextMenu={event=>event.preventDefault()}><video id="gridvid" playsInline /></div>
+    <div id="gridscr" onContextMenu={event=>event.preventDefault()}><video id="gridvid" playsInline /><div id="multiGridIntro" hidden /></div>
     <iframe id="raceframe" title="Sepang Grand Prix race" tabIndex={0} allow="autoplay" />
     <div id="sequenceShade" />
     <div id="aerialStatus" role="status" hidden>Loading aerial view…</div>
