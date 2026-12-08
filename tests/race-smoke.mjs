@@ -89,6 +89,24 @@ assert.equal(vm.runInContext('state',context),'run');
 assert(vm.runInContext('ai.bots[0].speed',context)>0,'Mercedes NPCs leave the grid after lights out');
 const npcProgress=vm.runInContext('ai.bots[0].s',context);
 assert(npcProgress>-30,'NPC grid progress advances along the actual circuit');
+// A bot brakes for corners and periodically runs wide beyond the painted
+// racing surface before returning without teleporting or leaving the circuit.
+const cornering=vm.runInContext(`(()=>{
+ const bot=ai.bots[0],initial=bot.s;let slid=false,rejoined=false,minimum=100,maximum=0;
+ bot.mistakeCooldown=0;
+ for(let k=0;k<2800;k++){
+  ai.update(.1,true,-10000,-10000);
+  const index=ai.sample(bot.s,bot.lane).index;
+  if(bot.mistake>0&&Math.abs(bot.lane)>(bot.lane>0?CL.hr[index]:CL.hl[index]))slid=true;
+  if(slid&&bot.mistake===0&&Math.abs(bot.lane)<4)rejoined=true;
+  minimum=Math.min(minimum,bot.speed);maximum=Math.max(maximum,bot.speed);
+ }
+ return {slid,rejoined,minimum,maximum,distance:bot.s-initial};
+})()`,context);
+assert(cornering.slid&&cornering.rejoined,'NPC slips beyond the painted edge and rejoins the race');
+assert(cornering.minimum<cornering.maximum*.7,'NPC brakes substantially for bends instead of taking them flat out');
+assert(cornering.distance>0,'NPC still makes forward progress');
+vm.runInContext('ai.reset()',context);
 assert(vm.runInContext("timing.rows.get('YOU').row.classList.contains('overtake-down')",context),
   'Timing tower animates a position drop when an NPC passes the stationary player');
 element('touchCamera').dispatch('click');step(1);

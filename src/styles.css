@@ -5,14 +5,14 @@ html,body,#root,#root main{margin:0;width:100%;height:100%;background:var(--bg);
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #back{display:none;position:fixed;left:calc(14px + env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));font:700 15px/1 "Trebuchet MS",system-ui,sans-serif;padding:10px 20px;color:#111;background:#ffe600;border:4px solid #c4161c;border-radius:6px;cursor:pointer}
 #back:hover,#back:focus-visible{outline:4px solid #ffd400;outline-offset:3px}
-/* Position difficulty within the right-hand Settings column beneath Halo,
-   using the same reference-space transform as the WebGL settings artwork. */
-#menuDifficulty:not([hidden]){position:fixed;z-index:20;left:calc(50% + 94px * var(--settings-scale,1));top:calc(50% + 2px * var(--settings-scale,1));width:calc(430px * var(--settings-scale,1));max-width:calc(100vw - 16px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(4px,.65vw,8px);padding:clamp(5px,.8vw,12px);background:#e0edf0e8;border:3px solid #b81922;border-radius:5px;box-shadow:inset 0 0 0 2px #ffe600,0 6px 18px #0005;color:#111;text-align:center}
-#menuDifficulty strong{grid-column:1/-1;font:italic 800 clamp(11px,2vw,25px)/1.1 "Trebuchet MS",system-ui,sans-serif;white-space:nowrap}
-#menuDifficulty button{min-width:0;padding:clamp(5px,.7vw,10px) 2px;border:2px solid #c4161c;border-radius:4px;color:#111;background:#f1f1dc;font:800 clamp(9px,1.2vw,14px) system-ui,sans-serif;cursor:pointer;touch-action:manipulation;box-shadow:inset 0 0 0 2px #ffdf00}
-#menuDifficulty button:hover,#menuDifficulty button:focus-visible{background:#fff4a0}
-#menuDifficulty button.selected{background:#bf1421;border-color:#ffdc00;color:#fff}
-@media(max-width:700px){#menuDifficulty:not([hidden]){left:56%;top:47%;width:42%;padding:4px;gap:3px}#menuDifficulty strong{font-size:clamp(10px,2.5vw,15px)}#menuDifficulty button{font-size:clamp(8px,1.8vw,11px);padding:5px 1px}}
+/* Same red / yellow / pale-blue control language as the rendered Halo
+   toggle. The panel is deliberately absent: Settings is a full-bleed scene. */
+#menuDifficulty:not([hidden]){position:fixed;z-index:20;left:calc(50% + 94px * var(--settings-scale,1));top:calc(50% + 2px * var(--settings-scale,1));width:calc(430px * var(--settings-scale,1));max-width:calc(100vw - 16px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(8px * var(--settings-scale,1));opacity:0;pointer-events:none;color:#080808;text-align:center}
+#menuDifficulty strong{grid-column:1/-1;font:italic 900 clamp(12px,2vw,25px)/1.1 "Trebuchet MS",system-ui,sans-serif;white-space:nowrap;text-shadow:1px 2px #fff7}
+#menuDifficulty button{min-width:0;padding:clamp(5px,.7vw,10px) 2px;border:clamp(3px,.4vw,5px) solid #bd0c1b;border-radius:7px;color:#111;background:#dfedf0;font:italic 900 clamp(9px,1.2vw,15px) "Trebuchet MS",system-ui,sans-serif;cursor:pointer;touch-action:manipulation;box-shadow:inset 0 0 0 3px #ffe000,0 2px 3px #842328}
+#menuDifficulty button:hover,#menuDifficulty button:focus-visible{background:#fff4a0;outline:2px solid #ffe000}
+#menuDifficulty button.selected{background:#e9f5f5;border-color:#a30015;box-shadow:inset 0 0 0 3px #ffe000,0 0 0 2px #c52333,0 2px 4px #842328}
+@media(max-width:700px){#menuDifficulty:not([hidden]){left:56%;top:47%;width:42%;gap:3px}#menuDifficulty strong{font-size:clamp(10px,2.5vw,15px)}#menuDifficulty button{font-size:clamp(8px,1.8vw,11px);padding:5px 1px}}
 #hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;font:600 13px/1.2 "Trebuchet MS",system-ui,sans-serif;color:#2c3a2c;opacity:.7;pointer-events:none}
 /* Both media elements share the same centered frame so the logo does not jump. */
 #loadscr,#cinscr{display:none;position:fixed;inset:0;background:#000;z-index:100;align-items:center;justify-content:center}

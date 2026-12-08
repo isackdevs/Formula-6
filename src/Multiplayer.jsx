@@ -9,8 +9,14 @@ import './multiplayer.css';
 const url='https://cbbcrajyxgnwtmsyoswy.supabase.co';
 const client=createClient(url,'sb_publishable_FPm6IJZPOMDS-OJsGtMR1g_DzN9J8xc');
 const blank={display_name:'',username:'',racing_number:''};
-// Timing always uses three characters; never ask players to enter a separate code.
-export const timingCode=name=>(name.toUpperCase().replace(/[^A-Z0-9]/g,'')+'XXX').slice(0,3);
+// Three-letter timing code comes from the current display name, not an old
+// stored abbreviation. For a full name use the last word (racing surname);
+// a one-word display name uses its first three letters.
+export const timingCode=name=>{
+ const words=(name.toUpperCase().match(/[A-Z0-9]+/g)||[]);
+ const letters=words.join('');
+ return ((words.length>1?words.at(-1):letters)+'XXX').slice(0,3);
+};
 export default function Multiplayer({root}){
  const [open,setOpen]=useState(false),[menu,setMenu]=useState(false),[user,setUser]=useState(null),[profile,setProfile]=useState(null),[friends,setFriends]=useState([]),[editing,setEditing]=useState(false),[form,setForm]=useState(blank),[picture,setPicture]=useState(null),[add,setAdd]=useState(false),[friendName,setFriendName]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  useEffect(()=>{
@@ -31,7 +37,7 @@ export default function Multiplayer({root}){
    if(current){if(friendError)setMessage(friendError.message);setFriends(links||[])}
   }load();return()=>{current=false};
  },[user]);
- useEffect(()=>{root.current?.dispatchEvent(new CustomEvent('f6-profile',{detail:profile?.abbreviation||'YOU'}))},[profile,root]);
+ useEffect(()=>{root.current?.dispatchEvent(new CustomEvent('f6-profile',{detail:profile?.display_name?timingCode(profile.display_name):'YOU'}))},[profile,root]);
  const signIn=async()=>{setBusy(true);const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error){setMessage(error.message);setBusy(false)}};
  const save=async e=>{e.preventDefault();if(!user)return;setBusy(true);setMessage('');try{
   const name=form.display_name.trim(),username=form.username.trim().toLowerCase(),abbreviation=timingCode(name),number=Number(form.racing_number);
