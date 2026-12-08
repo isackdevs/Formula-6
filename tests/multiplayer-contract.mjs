@@ -30,6 +30,8 @@ assert.match(engine,/sequence='loading';\s*root\.dispatchEvent\(new CustomEvent\
 assert.match(engine,/detail:sequence==='idle'\?to:'sequence'/,'Loading transitions cannot bring profile controls back over the aerial');
 assert.match(settings,/#menuDifficulty:not\(\[hidden\]\)\{[^}]*top:calc\(50% \+ 2px \* var\(--settings-scale,1\)\)/,'Difficulty belongs below the halo');
 assert.match(engine,/difficultyControl.style.opacity=String\(f\)/,'Difficulty fades with Settings controls');
+assert.doesNotMatch(engine,/catchUpAfterFocus|elapsed-video.currentTime|video.currentTime=Math.min\(elapsed/,'Tab return must never seek or restart the starting-grid video');
+assert.match(engine,/video\?\.paused&&!video.ended\)video.play\(\)/,'Suspended media resumes at its own playback position');
 assert.doesNotMatch(settings,/#menuDifficulty:not\(\[hidden\]\)\{[^}]*background:/,'No floating panel on the Settings scene');
 assert(fs.statSync('scripts/startinggrid-source.mp4').size>1000);
 assert.notDeepEqual(fs.readFileSync('src/assets/startinggrid.mp4'),fs.readFileSync('scripts/startinggrid-source.mp4'),'Grid marker black backing is cleaned in the playback asset');

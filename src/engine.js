@@ -225,7 +225,7 @@ const cinVid=root.querySelector('#cinvid');
 const gridScr=root.querySelector('#gridscr');
 const gridVid=root.querySelector('#gridvid');
 const raceFrame=root.querySelector('#raceframe');
-let raceReady=false,raceFadeStart=0,videoStartWall=0,gridStartWall=0,gridLastTime=0,gridLastProgressWall=0;
+let raceReady=false,raceFadeStart=0,gridLastTime=0,gridLastProgressWall=0;
 const shade=root.querySelector('#sequenceShade');
 const aerialStatus=root.querySelector('#aerialStatus');
 const sponsors=root.querySelector('#sepangSponsors');
@@ -321,7 +321,6 @@ function runLoadingBar(){
 
 function playCinematic(){
   sequence='video';
-  videoStartWall=Date.now();
   cinScr.style.display='flex';
   cinScr.style.opacity='0';
   cinVid.muted=false;
@@ -387,7 +386,7 @@ function beginMusicAndFlyover(){
 function beginGridVideo(){
   if(sequence!=='flyover')return;
   sequence='gridStarting';
-  gridStartWall=Date.now();gridLastProgressWall=gridStartWall;gridLastTime=0;
+  gridLastProgressWall=Date.now();gridLastTime=0;
   gridVid.currentTime=0;
   if(!raceFrame.getAttribute('src'))raceFrame.src='/race.html';
   gridScr.style.display='flex';
@@ -403,7 +402,7 @@ function beginGridVideo(){
     aerialStatus.textContent='Loading starting grid…';aerialStatus.hidden=false;
     if(gridVid.readyState>=2)reveal();
   }},5000);
-  later(()=>{if(sequence==='gridStarting'){
+  later(()=>{if(sequence==='gridStarting'&&!document.hidden&&Date.now()-gridLastProgressWall>30000){
     aerialStatus.hidden=true;
     console.warn('Grid video stalled; continuing to the race');
     beginRaceTransition();
@@ -419,23 +418,18 @@ function beginGridVideo(){
   });
 }
 
-// Browsers throttle video and animation frames in background tabs. On return,
-// seek forward to wall-clock position instead of replaying a frozen sequence.
-function catchUpAfterFocus(){
+// Never seek to wall-clock time or restart on tab return. Browser background
+// media throttling is outside the page's control; resume at the decoded frame
+// if the browser suspended it, without skipping or replaying the grid film.
+function resumeMediaAfterFocus(){
   if(document.hidden||disposed)return;
+  gridLastProgressWall=Date.now();
   const video=sequence==='video'?cinVid:['gridStarting','gridVideo'].includes(sequence)?gridVid:null;
-  const started=sequence==='video'?videoStartWall:gridStartWall;
-  if(!video||!started||!Number.isFinite(video.duration))return;
-  const elapsed=Math.min(video.duration,Math.max(0,(Date.now()-started)/1000));
-  if(elapsed-video.currentTime>1.2){
-    if(video===gridVid&&elapsed>=video.duration-.2){beginRaceTransition();return;}
-    video.currentTime=Math.min(elapsed,video.duration-.05);
-  }
-  if(video.paused&&!video.ended)video.play().catch(()=>{});
+  if(video?.paused&&!video.ended)video.play().catch(()=>{});
 }
-listen(document,'visibilitychange',catchUpAfterFocus);
-listen(window,'focus',catchUpAfterFocus);
-listen(window,'pageshow',catchUpAfterFocus);
+listen(document,'visibilitychange',resumeMediaAfterFocus);
+listen(window,'focus',resumeMediaAfterFocus);
+listen(window,'pageshow',resumeMediaAfterFocus);
 
 function beginRaceTransition(){
   if(!['gridVideo','gridStarting'].includes(sequence))return;
@@ -535,7 +529,7 @@ function frame(now){
  if(sequence==='gridVideo'){
   if(gridVid.currentTime>gridLastTime+.08){gridLastTime=gridVid.currentTime;gridLastProgressWall=Date.now();}
   if(gridVid.duration&&gridVid.currentTime>=gridVid.duration-1.2)beginRaceTransition();
-  else if(Date.now()-gridLastProgressWall>20000){
+  else if(!document.hidden&&Date.now()-gridLastProgressWall>20000){
     aerialStatus.hidden=true;console.warn('Grid video stopped progressing; continuing to race');beginRaceTransition();
   }
   // Video composites natively: avoid a 60 fps JavaScript loop while it plays.
