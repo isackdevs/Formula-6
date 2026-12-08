@@ -11,6 +11,11 @@ assert.match(activity,/\?launch=.*System\.currentTimeMillis\(\)/,'APK fetches cu
 assert.doesNotMatch(activity,/appassets\.androidplatform\.net|serveAsset|shouldInterceptRequest/,'APK must not serve an offline snapshot');
 assert.doesNotMatch(gradle,/syncWebAssets|sourceSets\.main\.assets/,'APK must not include the production web bundle');
 assert.match(manifest,/screenOrientation="sensorLandscape"/,'APK must launch in landscape');
+assert.match(manifest,/android:scheme="formula6" android:host="auth" android:path="\/callback"/,'Google browser flow returns to the app');
+assert.match(activity,/AUTH_HOST\.equalsIgnoreCase\(url\.getHost\(\)\)/,'APK recognizes only the intended Supabase OAuth host');
+assert.match(activity,/startActivity\(new Intent\(Intent\.ACTION_VIEW, url\)\)/,'APK opens Google sign-in in the real browser');
+assert.match(activity,/webView\.loadUrl\(SITE \+ "\?f6_android_app=1#" \+ fragment\)/,'APK passes the callback to the website for Supabase session handling');
+assert.match(fs.readFileSync('src/Multiplayer.jsx','utf8'),/formula6:\/\/auth\/callback/,'Website requests the app redirect only in the APK');
 assert.match(manifest,/icon="@drawable\/app_icon"/,'APK must include the F6 launcher icon');
 assert(fs.statSync('android/app/src/main/res/drawable/app_icon.png').size>1000);
 assert.match(app,/The current session is old\. Refresh the page\./);
