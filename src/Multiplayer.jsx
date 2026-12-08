@@ -1,4 +1,5 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
+import {configuredLobbyUrl,socketUrl} from './lobbyClient';
 import {createClient} from '@supabase/supabase-js';
 import signedOut from './assets/multiplayer/signed-out.png';
 import withFriends from './assets/multiplayer/with-friends.png';
@@ -18,6 +19,9 @@ export const timingCode=name=>{
  return ((words.length>1?words.at(-1):letters)+'XXX').slice(0,3);
 };
 export default function Multiplayer({root}){
+ const socket=useRef(null),pingTimer=useRef(null),racing=useRef(false);
+ const [retry,setRetry]=useState(0);
+ const [endpoint,setEndpoint]=useState(configuredLobbyUrl),[savedEndpoint,setSavedEndpoint]=useState(configuredLobbyUrl),[connected,setConnected]=useState(false),[lobby,setLobby]=useState(null),[online,setOnline]=useState([]),[invite,setInvite]=useState(null),[joinCode,setJoinCode]=useState(''),[view,setView]=useState('home');
  const [open,setOpen]=useState(false),[menu,setMenu]=useState(false),[user,setUser]=useState(null),[profile,setProfile]=useState(null),[friends,setFriends]=useState([]),[editing,setEditing]=useState(false),[form,setForm]=useState(blank),[picture,setPicture]=useState(null),[add,setAdd]=useState(false),[friendName,setFriendName]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  useEffect(()=>{
   const popup=()=>{setOpen(true);setEditing(!profile);setMessage('')};
@@ -37,6 +41,46 @@ export default function Multiplayer({root}){
    if(current){if(friendError)setMessage(friendError.message);setFriends(links||[])}
   }load();return()=>{current=false};
  },[user]);
+ const send=message=>{if(socket.current?.readyState===WebSocket.OPEN){socket.current.send(JSON.stringify(message));return true}setMessage('Lobby server is not connected. Enter its Render URL and connect.');return false};
+ useEffect(()=>{
+  if(!user||!profile||!savedEndpoint)return;
+  let ws,stopped=false;
+  try{ws=new WebSocket(socketUrl(savedEndpoint))}catch(e){setMessage(e.message);return}
+  socket.current=ws;
+  ws.onopen=async()=>{
+   const {data:{session}}=await client.auth.getSession();
+   if(!session?.access_token){ws.close();setMessage('Sign in again to join a lobby.');return}
+   ws.send(JSON.stringify({type:'auth',token:session.access_token}));
+  };
+  ws.onmessage=event=>{
+   let m;try{m=JSON.parse(event.data)}catch{return}
+   if(m.type==='auth_ok'){
+    setConnected(true);setMessage('');
+    pingTimer.current=setInterval(()=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ping',sent:Date.now()}))},2000);
+   }else if(m.type==='presence')setOnline(m.ids||[]);
+   else if(m.type==='lobby'){setLobby(m);setView('room')}
+   else if(m.type==='left'){setLobby(null);setView('home')}
+   else if(m.type==='invite'){setInvite(m);setOpen(true);setView('home')}
+   else if(m.type==='race_start'){
+    racing.current=true;setOpen(false);setInvite(null);
+    root.current?.dispatchEvent(new CustomEvent('f6-start-multiplayer',{detail:{...m,self:user.id}}));
+   }else if(m.type==='snapshot')root.current?.dispatchEvent(new CustomEvent('f6-multi-snapshot',{detail:m}));
+   else if(m.type==='pong')root.current?.dispatchEvent(new CustomEvent('f6-multi-ping',{detail:Math.max(0,Date.now()-m.sent)}));
+   else if(m.type==='race_finished'){racing.current=false;setMessage(`${m.winner} won the race!`);root.current?.dispatchEvent(new CustomEvent('f6-multi-finished',{detail:m.winner}))}
+   else if(m.type==='race_ended'){racing.current=false;setLobby(null);setMessage(m.reason);root.current?.dispatchEvent(new Event('f6-multi-ended'))}
+   else if(m.type==='error'||m.type==='notice')setMessage(m.message);
+  };
+  ws.onerror=()=>setMessage('Could not connect to the lobby server. Check its Render URL and status.');
+  ws.onclose=()=>{clearInterval(pingTimer.current);if(!stopped){setConnected(false);setOnline([]);setLobby(null);setMessage('Lobby server disconnected. Reconnect to play.');if(racing.current){racing.current=false;root.current?.dispatchEvent(new Event('f6-multi-ended'))}}};
+  const raceState=e=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'state',position:e.detail.position,npcs:e.detail.npcs}))};
+  const leaveRace=()=>{racing.current=false;if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'leave'}))};
+  root.current?.addEventListener('f6-race-state',raceState);root.current?.addEventListener('f6-multi-leave',leaveRace);
+  return()=>{stopped=true;clearInterval(pingTimer.current);root.current?.removeEventListener('f6-race-state',raceState);root.current?.removeEventListener('f6-multi-leave',leaveRace);ws.close();if(socket.current===ws)socket.current=null;setConnected(false)};
+ },[user?.id,profile?.id,savedEndpoint,retry,root]);
+ const saveEndpoint=()=>{try{socketUrl(endpoint);localStorage.setItem('f6-lobby-url',endpoint.trim());setSavedEndpoint(endpoint.trim());setRetry(n=>n+1);setMessage('Connecting to lobby server…')}catch(e){setMessage(e.message)}};
+ const enterLobby=kind=>{if(!profile){setEditing(true);setMessage('Complete your profile first.');return}setView(kind);setMessage('')};
+ const refreshFriends=async()=>{const {data,error}=await client.from('racer_friends').select('friend_id,racer_profiles!racer_friends_friend_id_fkey(username,display_name,avatar_url)').eq('user_id',user.id);if(error)throw error;setFriends(data||[]);socket.current?.send(JSON.stringify({type:'refresh_friends'}))};
+ const removeFriend=async id=>{if(!window.confirm('Remove this friend for both racers?'))return;try{const {error}=await client.rpc('remove_racer_friend',{target_friend:id});if(error)throw error;await refreshFriends();setMessage('Friend removed.')}catch(error){setMessage(error.message)}};
  useEffect(()=>{root.current?.dispatchEvent(new CustomEvent('f6-profile',{detail:profile?.display_name?timingCode(profile.display_name):'YOU'}))},[profile,root]);
  const signIn=async()=>{setBusy(true);const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error){setMessage(error.message);setBusy(false)}};
  const save=async e=>{e.preventDefault();if(!user)return;setBusy(true);setMessage('');try{
@@ -53,10 +97,9 @@ export default function Multiplayer({root}){
   setProfile(data);setEditing(false);setPicture(null);setMessage('Profile saved.');
  }catch(err){setMessage(err.message)}finally{setBusy(false)}};
  const addFriend=async e=>{e.preventDefault();setBusy(true);setMessage('');try{const {error}=await client.rpc('add_racer_friend',{target_username:friendName.trim().replace(/^@/,'')});if(error)throw error;
-  const {data, error:readError}=await client.from('racer_friends').select('friend_id,racer_profiles!racer_friends_friend_id_fkey(username,display_name,avatar_url)').eq('user_id',user.id);if(readError)throw readError;
-  setFriends(data||[]);setAdd(false);setFriendName('');setMessage('Friend added.');
+  await refreshFriends();setAdd(false);setFriendName('');setMessage('Friend added.');
  }catch(err){setMessage(err.message)}finally{setBusy(false)}};
- const logout=async()=>{const {error}=await client.auth.signOut();if(error)setMessage(error.message);else{setOpen(false);setMessage('')}};
+ const logout=async()=>{if(lobby)send({type:'leave'});const {error}=await client.auth.signOut();if(error)setMessage(error.message);else{setOpen(false);setMessage('')}};
  const profileForm=<form className="profileForm" onSubmit={save}>
   <h2>{profile?'EDIT PROFILE':'FIRST SIGN-IN · SET UP PROFILE'}</h2>
   <label>Profile picture <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setPicture(e.target.files?.[0]||null)} /></label>
@@ -73,12 +116,28 @@ export default function Multiplayer({root}){
     {editing&&user?<div className="multiOverlay">{profileForm}</div>:<>
      <img className="multiArtwork" src={!user?signedOut:friends.length?withFriends:noFriends} alt="" />
      {!user?<><button className="imageHit signLeft" onClick={signIn} disabled={busy} aria-label="Sign in with Google for multiplayer"/><button className="imageHit signRight" onClick={signIn} disabled={busy} aria-label="Sign in with Google for friends"/></>:<>
-      <button className="imageHit createLobby" onClick={()=>setMessage('Lobby racing is not available yet. Your profile and friends are saved.') } aria-label="Create lobby (not available yet)" />
-      <button className="imageHit joinLobby" onClick={()=>setMessage('Lobby racing is not available yet. Your profile and friends are saved.') } aria-label="Join lobby (not available yet)" />
-      {friends.length>0&&<div className="friendScroll" aria-label="Friends list">{friends.map(({friend_id,racer_profiles:f})=><div className="friendRow" key={friend_id}>{f?.avatar_url?<img src={f.avatar_url} alt=""/>:<span className="friendAvatar"/>}<strong>@{f?.username}</strong></div>)}</div>}
+      <button className="imageHit createLobby" onClick={()=>enterLobby('create')} aria-label="Create lobby" />
+      <button className="imageHit joinLobby" onClick={()=>enterLobby('join')} aria-label="Join lobby" />
+      {friends.length>0&&<div className="friendScroll" aria-label="Friends list">{friends.map(({friend_id,racer_profiles:f})=><div className="friendRow" key={friend_id}>{f?.avatar_url?<img src={f.avatar_url} alt=""/>:<span className="friendAvatar"/>}<strong>@{f?.username} <small className={online.includes(friend_id)?'online':'offline'}>{online.includes(friend_id)?'ONLINE':'OFFLINE'}</small></strong><button className="friendRemove" onClick={()=>removeFriend(friend_id)} aria-label={`Remove @${f?.username}`}>×</button></div>)}</div>}
       <button className="imageHit addFriend" onClick={()=>setAdd(true)} aria-label="Add friends" />
      </>}
     </>}
+    {user&&view!=='home'&&!editing&&<div className="lobbyOverlay">
+      <h2>{view==='room'?'F6 LOBBY':view==='join'?'JOIN LOBBY':'CREATE LOBBY'}</h2>
+      {!connected&&<div className="lobbySetup"><label>Render server URL <input value={endpoint} onChange={e=>setEndpoint(e.target.value)} placeholder="https://your-f6-server.onrender.com" /></label><button onClick={saveEndpoint}>CONNECT</button></div>}
+      {connected&&view==='create'&&<button onClick={()=>send({type:'create'})}>CREATE SIX-LETTER CODE</button>}
+      {connected&&view==='join'&&<form onSubmit={e=>{e.preventDefault();send({type:'join',code:joinCode})}}><label>Six-letter code <input maxLength={6} pattern="[A-Za-z]{6}" required value={joinCode} onChange={e=>setJoinCode(e.target.value.toUpperCase())} placeholder="ABCDEF" /></label><button>JOIN</button></form>}
+      {view==='room'&&lobby&&<><p className="lobbyCode">CODE: <strong>{lobby.code}</strong> <button onClick={()=>navigator.clipboard?.writeText(lobby.code)}>COPY</button></p>
+       <p>{lobby.players.length} player{lobby.players.length===1?'':'s'} · {lobby.phase==='waiting'?'Waiting for racers': 'Race in progress'}</p>
+       <ul className="lobbyPlayers">{lobby.players.map(p=><li key={p.id}>{p.name}{p.id===lobby.host?' ★ HOST':''}</li>)}</ul>
+       {lobby.phase==='waiting'&&<><label>Laps: <strong>{lobby.laps}</strong> <input type="range" min="1" max="8" value={lobby.laps} disabled={lobby.host!==user.id} onChange={e=>send({type:'options',laps:Number(e.target.value),npcs:lobby.npcs})} /></label>
+        <label className="lobbyCheck"><input type="checkbox" checked={lobby.npcs} disabled={lobby.host!==user.id} onChange={e=>send({type:'options',laps:lobby.laps,npcs:e.target.checked})} /> Race with NPCs (short grid intro)</label>
+        <h3>INVITE ONLINE FRIENDS</h3><div className="lobbyInvites">{friends.map(({friend_id,racer_profiles:f})=><button key={friend_id} disabled={!online.includes(friend_id)||lobby.players.some(p=>p.id===friend_id)} onClick={()=>send({type:'invite',friend:friend_id})}>@{f?.username} · {online.includes(friend_id)?'INVITE':'OFFLINE'}</button>)}</div>
+        {lobby.host===user.id&&<button className="lobbyStart" disabled={lobby.players.length<2} onClick={()=>send({type:'start'})}>START RACE {lobby.players.length<2?'(NEED 2 PLAYERS)':''}</button>}</>}
+       <button onClick={()=>send({type:'leave'})}>LEAVE LOBBY</button></>}
+      {view!=='room'&&<button onClick={()=>setView('home')}>BACK</button>}
+    </div>}
+    {invite&&<div className="invitePrompt"><strong>{invite.from} invited you to lobby {invite.code}</strong><button onClick={()=>{if(lobby)send({type:'leave'});send({type:'join',code:invite.code});setInvite(null)}}>JOIN</button><button onClick={()=>setInvite(null)}>DECLINE</button></div>}
     {add&&<form className="friendPrompt" onSubmit={addFriend}><label htmlFor="friendUsername">ADD FRIEND BY USERNAME</label><input id="friendUsername" autoFocus required value={friendName} onChange={e=>setFriendName(e.target.value)} placeholder="@username"/><button disabled={busy}>ADD</button><button type="button" onClick={()=>setAdd(false)}>CANCEL</button></form>}
     {message&&<div className="multiMessage" role="status">{message}</div>}
     </div>

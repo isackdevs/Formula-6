@@ -227,6 +227,8 @@ const cinScr=root.querySelector('#cinscr');
 const cinVid=root.querySelector('#cinvid');
 const gridScr=root.querySelector('#gridscr');
 const gridVid=root.querySelector('#gridvid');
+const multiGridIntro=root.querySelector('#multiGridIntro');
+let multiplayer=null;
 const raceFrame=root.querySelector('#raceframe');
 let raceReady=false,raceFadeStart=0,gridLastTime=0,gridLastProgressWall=0;
 const shade=root.querySelector('#sequenceShade');
@@ -245,7 +247,7 @@ listen(window,'message',event=>{
   if(event.origin!==location.origin||event.source!==raceFrame.contentWindow)return;
   if(event.data?.type==='race-ready'){
     raceReady=true;
-    raceFrame.contentWindow.postMessage({type:'race-config',settings:{weather:state.weather,halo:state.halo,volume:state.vol,difficulty:state.difficulty,playerName:state.playerName}},location.origin);
+    raceFrame.contentWindow.postMessage({type:'race-config',settings:{weather:state.weather,halo:state.halo,volume:state.vol,difficulty:state.difficulty,playerName:state.playerName,multiplayer}},location.origin);
     if(sequence==='raceStarting')raceFrame.contentWindow.postMessage({type:'prepare-race'},location.origin);
   }
   if(event.data?.type==='race-rendered'&&sequence==='raceStarting')revealRace();
@@ -256,8 +258,14 @@ listen(window,'message',event=>{
     if(settings && Number.isFinite(settings.volume))state.vol=Math.max(0,Math.min(1,settings.volume));
     if(settings && typeof settings.difficulty==='string')setDifficulty(settings.difficulty);
   }
+  if(event.data?.type==='race-state'&&multiplayer&&sequence==='race')root.dispatchEvent(new CustomEvent('f6-race-state',{detail:{position:event.data.position,npcs:event.data.npcs}}));
   if(event.data?.type==='race-exit'&&sequence==='race')exitRace();
 });
+listen(root,'f6-start-multiplayer',event=>{if(sequence!=='idle')return;multiplayer=event.detail;startLoading();});
+listen(root,'f6-multi-snapshot',event=>{if(multiplayer&&raceReady)raceFrame.contentWindow?.postMessage({type:'race-snapshot',players:event.detail.players,npcs:event.detail.npcs},location.origin)});
+listen(root,'f6-multi-ping',event=>{if(multiplayer&&raceReady)raceFrame.contentWindow?.postMessage({type:'race-ping',ms:event.detail},location.origin)});
+listen(root,'f6-multi-ended',()=>{if(!multiplayer)return;if(sequence==='race')exitRace();else {raceFrame.removeAttribute('src');raceReady=false;loadScr.style.display='none';multiGridIntro.hidden=true;if(flyover){flyover.dispose();flyover=null;flyoverPromise=null}endSequence(250)}});
+listen(root,'f6-multi-finished',event=>{if(multiplayer&&raceReady)raceFrame.contentWindow?.postMessage({type:'race-finished',winner:event.detail},location.origin)});
 listen(soundButton,'click',()=>{
   music.play().then(()=>{soundButton.hidden=true;}).catch(()=>{});
 });
@@ -317,9 +325,30 @@ function runLoadingBar(){
     loadLbl.textContent='DONE!';
     loadProgress.style.transition='opacity .6s';
     loadProgress.style.opacity='0';
-    later(playCinematic,700);
+    later(multiplayer?playMultiplayerGrid:playCinematic,700);
   }
   raf(tick);
+}
+
+function playMultiplayerGrid(){
+ if(!multiplayer)return;
+ sequence='multiGrid';
+ loadScr.style.display='none';
+ gridVid.style.display='none';
+ multiGridIntro.hidden=false;
+ const count=multiplayer.players.length;
+ multiGridIntro.replaceChildren();
+ const title=document.createElement('strong');title.textContent='F6 STARTING GRID';multiGridIntro.append(title);
+ const list=document.createElement('ul');
+ for(const player of multiplayer.players){const item=document.createElement('li');item.textContent=player.name;list.append(item)}
+ multiGridIntro.append(list);
+ const note=document.createElement('p');note.textContent=`${multiplayer.laps} LAP${multiplayer.laps===1?'':'S'} · ${multiplayer.npcs?`${Math.max(0,14-count)} NPCs`:'NO NPCs'}`;multiGridIntro.append(note);
+ gridScr.style.display='flex';gridScr.style.opacity='0';raf(()=>gridScr.style.opacity='1');
+ later(()=>{if(sequence!=='multiGrid')return;
+   gridScr.style.opacity='0';
+   later(()=>{gridScr.style.display='none';multiGridIntro.hidden=true;gridVid.style.display='block';},900);
+   sequence='black';beginMusicAndFlyover();
+ },multiplayer.npcs?3500:2500);
 }
 
 function playCinematic(){
@@ -435,7 +464,7 @@ listen(window,'focus',resumeMediaAfterFocus);
 listen(window,'pageshow',resumeMediaAfterFocus);
 
 function beginRaceTransition(){
-  if(!['gridVideo','gridStarting'].includes(sequence))return;
+  if(!['gridVideo','gridStarting'].includes(sequence)&&!(multiplayer&&sequence==='flyover'))return;
   sequence='raceStarting';
   // Hold the final grid frame if the car/track need more time to load.
   gridVid.pause();
@@ -467,6 +496,7 @@ function exitRace(){
   music.pause();music.currentTime=0;soundButton.hidden=true;
   flyoverPromise=null; // The cinematic model was disposed when the race began.
   raceReady=false;sequence='idle';
+  if(multiplayer){root.dispatchEvent(new Event('f6-multi-leave'));multiplayer=null}
   go('menu');menu.v.play().catch(()=>{});
   hint.style.display='';
   cv.focus();
@@ -475,6 +505,7 @@ function exitRace(){
 function endSequence(fadeMs){
   if(!flyover)flyoverPromise=null; // Retry the model on the next play attempt.
   aerialStatus.hidden=true;
+  sequence='idle';
   go('menu');
   menu.v.play().catch(()=>{});
   hint.style.display='';
@@ -482,6 +513,7 @@ function endSequence(fadeMs){
   gridVid.pause();
   gridScr.style.display='none';
   sequence='idle';
+  if(multiplayer){root.dispatchEvent(new Event('f6-multi-leave'));multiplayer=null}
   music.pause();
   music.currentTime=0;
   soundButton.hidden=true;
@@ -504,7 +536,7 @@ function frame(now){
  if(sequence==='flyover'||sequence==='gridStarting'||sequence==='raceStarting'){
   const elapsed=now-flyoverStart;
   flyover.update(elapsed/1000);
-  if(sequence==='flyover'&&elapsed>=15000)beginGridVideo();
+  if(sequence==='flyover'&&elapsed>=(multiplayer?10000:15000)){if(multiplayer)beginRaceTransition();else beginGridVideo();}
   // Once the grid film is on screen, freeze the aerial renderer entirely.
   // Rendering two WebGL scenes while decoding video caused dropped grid frames.
   if((sequence==='flyover'||(sequence==='gridStarting'&&gridScr.style.opacity==='0'))&&now-lastAerialRender>=aerialFrameMs){

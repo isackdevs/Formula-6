@@ -44,3 +44,5 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #oldSession>div{width:min(440px,100%);padding:30px;background:#131d29;border:1px solid #738b9b;border-top:5px solid #e10600;box-shadow:0 15px 45px #0008}
 #oldSession button{border:0;background:#e10600;color:#fff;border-radius:5px;padding:12px 24px;font:800 16px system-ui,sans-serif;cursor:pointer;min-height:48px}
 #oldSession button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+
+#multiGridIntro:not([hidden]){display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;position:absolute;inset:0;background:#0d0f18;color:#fff;text-align:center;font:800 clamp(20px,3.3vw,48px) "Trebuchet MS",system-ui,sans-serif}#multiGridIntro strong{color:#ffe600;font-size:1.4em}#multiGridIntro small{font-size:.45em;color:#dbe3dc}#multiGridIntro ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px 30px;max-width:85%}#multiGridIntro li{background:#bf1825;border:3px solid #ffe600;padding:10px 20px;border-radius:6px}#multiGridIntro p{font-size:.45em;margin:0;color:#cfdcd2}

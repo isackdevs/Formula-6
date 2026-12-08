@@ -7,6 +7,7 @@ let rsc=touchDisplay?.95:1;const minScale=touchDisplay?.85:.8;
 const sc=new THREE.Scene();sc.fog=new THREE.Fog(0xcfe6f2,500,4500);
 const cam=new THREE.PerspectiveCamera(72,1,.3,5200);
 const settings={weather:0,halo:true,volume:.7,difficulty:'normal',playerName:'YOU'};
+let multiplayerConfig=null,peers=[],remoteMeshes=[],lastNetworkSend=0;
 let haloMesh=null,haloMast=null,haloDetails=[],pausedFrom=null;
 function rs(){ren.setPixelRatio(BASE*rsc);ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rs);rs();
 sc.add(new THREE.HemisphereLight(0xcfe8ff,0x6a8a55,.9));const sun=new THREE.DirectionalLight(0xfff1d6,.8);sun.position.set(300,500,200);sc.add(sun);
@@ -121,21 +122,81 @@ const l=(x-pts[j].x)*R[j][0]+(z-pts[j].z)*R[j][1],al=((x-pts[j].x)*T[j][0]+(z-pt
 const gy=()=>grd(px,pz);
 function place(i){idx=i;px=pts[i].x;pz=pts[i].z;h=ht(i);v=0;st=0;py=gy()}
 function flash(t){const e=$('flash');e.textContent=t;e.style.opacity=1;clearTimeout(ft);ft=setTimeout(()=>e.style.opacity=0,2200)}
+// Other players reuse the decoded Mercedes geometry. Their transforms are
+// interpolated from server snapshots; NPCs remain local to the same circuit.
+function configureMultiplayer(config){
+ if(!config||!Array.isArray(config.players)||config.players.length<2)return;
+ multiplayerConfig=config;
+ const slots=[13,14,11,12,9,10,7,8,5,6,3,4,1,2];
+ const occupied=new Set(slots.slice(0,config.players.length));
+ ai.bots= config.npcs?ai.bots.filter(bot=>!occupied.has(bot.slot)):[];
+ ai.parts.forEach(part=>part.mesh.count=ai.bots.length);
+ const own=Math.max(0,config.players.findIndex(player=>player.id===config.self));
+ const slot=slots[own],row=Math.floor((slot-1)/2);
+ place((N-6+(6-row)*2)%N);px+=R[idx][0]*(slot%2?-1.8:1.8);pz+=R[idx][1]*(slot%2?-1.8:1.8);py=gy();
+ for(const part of remoteMeshes){sc.remove(part.mesh);part.mesh.dispose?.()}
+ remoteMeshes=[];
+ peers=config.players.map((player,i)=>({...player,slot:slots[i]})).filter(player=>player.id!==config.self).map(player=>({id:player.id,label:(player.name.toUpperCase().match(/[A-Z0-9]+/g)||['RACER']).at(-1).padEnd(3,'X').slice(0,3),slot:player.slot,s:-30,speed:0,x:null,y:0,z:0,h:0,last:0}));
+ for(const group of car.children){if(group.userData.partName==='sw')continue;
+  const offset=new THREE.Matrix4().makeTranslation(group.position.x,group.position.y,group.position.z);
+  for(const source of group.children[0].children){
+   if(!source.isMesh||!source.visible||source.userData.materialName==='mercedes_decals.005'||source.userData.materialName?.startsWith('generics_lcd'))continue;
+   const mesh=new THREE.InstancedMesh(source.geometry,source.material,peers.length);
+   mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+   mesh.userData.haloPart=!!source.userData.haloPart;sc.add(mesh);remoteMeshes.push({mesh,offset});
+  }
+ }
+ $('timingRows').textContent='';timing=new RaceTiming($('timingRows'),ai,peers);timing.setPlayerName(settings.playerName);
+ $('racePing').hidden=false;$('pauseRestart').hidden=true;
+}
+function receiveSnapshot(players,npcs){
+ if(multiplayerConfig?.host!==multiplayerConfig?.self&&Array.isArray(npcs)&&npcs.length===ai.bots.length){
+  npcs.forEach((n,i)=>{if([n.s,n.lane,n.speed].every(Number.isFinite)){ai.bots[i].s=n.s;ai.bots[i].lane=n.lane;ai.bots[i].speed=n.speed}});ai.placeAll();
+ }
+ if(!Array.isArray(players))return;
+ for(const remote of players){const peer=peers.find(p=>p.id===remote.id);if(!peer||![remote.x,remote.y,remote.z,remote.h].every(Number.isFinite))continue;
+  Object.assign(peer,{targetX:remote.x,targetY:remote.y,targetZ:remote.z,targetH:remote.h,s:remote.meters,speed:remote.speed,last:Date.now()});
+  if(peer.x===null)Object.assign(peer,{x:remote.x,y:remote.y,z:remote.z,h:remote.h});
+ }
+}
+const remoteRoot=new THREE.Object3D(),remoteTransform=new THREE.Matrix4();
+function drawPeers(dt){if(!multiplayerConfig)return;
+ for(const {mesh,offset} of remoteMeshes){
+  for(let i=0;i<peers.length;i++){const p=peers[i];
+   if(p.x===null||Date.now()-p.last>5000){remoteTransform.makeScale(0,0,0)}else{
+    const mix=Math.min(1,dt*8);p.x+=(p.targetX-p.x)*mix;p.y+=(p.targetY-p.y)*mix;p.z+=(p.targetZ-p.z)*mix;
+    p.h+=Math.atan2(Math.sin(p.targetH-p.h),Math.cos(p.targetH-p.h))*mix;
+    remoteRoot.position.set(p.x,p.y+.04,p.z);remoteRoot.rotation.set(0,p.h,0);remoteRoot.updateMatrix();remoteTransform.multiplyMatrices(remoteRoot.matrix,offset);
+   }
+   mesh.setMatrixAt(i,remoteTransform);
+  }
+  mesh.instanceMatrix.needsUpdate=true;
+ }
+}
 // The host starts the race only after the starting-grid film fades away.
 // Five custom start lamps illuminate in sequence, with an unpredictable hold.
 let releaseAt=0;
 function begin(){
  if(state!=='waiting'||!ready)return;
  if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});
- state='count';cd=0;releaseAt=4.25+0.7+Math.random()*.85;
+ state='count';cd=0;releaseAt=multiplayerConfig?Math.max(5.2,(multiplayerConfig.startAt-Date.now())/1000):4.25+0.7+Math.random()*.85;
  $('lights').style.display='flex';$('gridStatus').textContent='RACE START';
 }
 addEventListener('message',e=>{
  if(e.origin!==location.origin)return;
  if(e.data?.type==='start-race')begin();
  if(e.data?.type==='prepare-race'&&ready){render(0);parent.postMessage({type:'race-rendered'},location.origin)}
+ if(e.data?.type==='race-finished'&&multiplayerConfig){
+  state='paused';clearInput();$('pauseMenu').hidden=false;$('pauseSettings').hidden=true;$('pauseMain').hidden=false;
+  document.querySelector('.pauseCard h1').textContent=String(e.data.winner).slice(0,10)+' WINS';
+  $('pauseResume').hidden=true;flash('RACE FINISHED');
+ }
+ if(e.data?.type==='race-ping'&&multiplayerConfig){const ms=Math.max(0,Math.round(e.data.ms));$('racePing').textContent=ms+' ms';$('racePing').classList.toggle('slow',ms>150)}
+ if(e.data?.type==='race-snapshot'&&multiplayerConfig)receiveSnapshot(e.data.players,e.data.npcs);
  if(e.data?.type==='race-config'&&e.data.settings){
-   Object.assign(settings,e.data.settings);timing.setPlayerName(settings.playerName);applySettings();syncSettingsUI();
+   Object.assign(settings,e.data.settings);
+   if(e.data.settings.multiplayer)configureMultiplayer(e.data.settings.multiplayer);
+   timing.setPlayerName(settings.playerName);applySettings();syncSettingsUI();
  }
 });
 addEventListener('keydown',e=>{
@@ -152,7 +213,7 @@ addEventListener('keyup',e=>K[e.key.toLowerCase()]=0);
 addEventListener('blur',clearInput);
 place(N-6);
 px-=R[idx][0]*1.8;pz-=R[idx][1]*1.8;py=gy(); // Video slot 13: left-hand grid lane.
-const timing=new RaceTiming($('timingRows'),ai);
+let timing=new RaceTiming($('timingRows'),ai);
 initAudio();
 function near(x,z){let b=1e9,bi=idx;for(let k=-25;k<=25;k++){const i=(idx+k+N)%N,dx=x-pts[i].x,dz=z-pts[i].z,d=dx*dx+dz*dz;if(d<b){b=d;bi=i}}const pi=idx;idx=bi;if(pi>N*.9&&idx<N*.1)cross();if(idx>N*.45&&idx<N*.55)half=true;return(x-pts[bi].x)*R[bi][0]+(z-pts[bi].z)*R[bi][1]}
 function cross(){if(lapStart===null){lap=1}else if(half){const t=gt-lapStart;last=t;if(best===null||t<best)best=t;flash('LAP '+lap+'  '+fmt(t));chime(t===best);lap++}else return;lapStart=gt;half=false}
@@ -188,18 +249,23 @@ spin+=v*dt/.355;
 const g=Math.min(8,Math.floor(v/11.5)+1),rpm=Math.min(1,.45+(v-(g-1)*11.5)/11.5*.55),kmh=Math.round(v*3.6),gs=v<.5?'N':g;
 if(fr%5==0){$('spd').textContent=kmh+' km/h';$('gr').textContent='Gear '+gs;$('lp').textContent='Lap '+(lap||'–');$('cur').textContent='Time '+fmt(lapStart!==null?gt-lapStart:0);$('lst').textContent='Last '+(last?fmt(last):'–');$('bst').textContent='Best '+(best?fmt(best):'–')}
 fr++;if(ready&&fr%3==0)drawLCD(rpm,kmh,gs);
-if(run){ai.update(dt,true,px,pz);const touch=ai.contact(px,pz,oldX,oldZ,v,dt);if(touch.collision){
+if(run){if(!multiplayerConfig||multiplayerConfig.self===multiplayerConfig.host)ai.update(dt,true,px,pz);const touch=ai.contact(px,pz,oldX,oldZ,v,dt);if(touch.collision){
  px=touch.x;pz=touch.z;lat=near(px,pz);py=gy();
  // A glancing or sustained contact nudges the car but does not repeatedly
  // multiply its speed down to zero while the two bodies separate.
  if(gt-lastCarContact>.25){v*=.98;shake=.06;lastCarContact=gt}
 }}
+if(run&&multiplayerConfig){
+ for(const peer of peers){if(peer.x===null||Date.now()-peer.last>5000)continue;const d=Math.hypot(px-peer.x,pz-peer.z);if(d<2.6){const side=Math.sign((px-peer.x)*Math.cos(peer.h)-(pz-peer.z)*Math.sin(peer.h))||1;const shift=Math.min(.12,(2.6-d)*.12);px+=Math.cos(peer.h)*side*shift;pz-=Math.sin(peer.h)*side*shift;if(gt-lastCarContact>.25){v*=.98;lastCarContact=gt}}}
+}
 const playerMeters=(lapStart===null&&idx>N/2?-ai.length:Math.max(0,(lap||1)-1)*ai.length)+ai.distance[idx];
 timing.draw(playerMeters,gt);
+if(run&&multiplayerConfig&&Date.now()-lastNetworkSend>=100){lastNetworkSend=Date.now();parent.postMessage({type:'race-state',position:{x:px,y:py,z:pz,h,speed:v,meters:playerMeters,lap},npcs:multiplayerConfig.self===multiplayerConfig.host?ai.bots.map(bot=>({s:bot.s,lane:bot.lane,speed:bot.speed})):undefined},location.origin)}
 audioUpdate(dt,thr,brk,rpm,g,yaw);
 }
 function render(dt){
 if(carDecals)carDecals.visible=chase;
+drawPeers(dt);
 car.position.set(px,py+.04,pz);car.rotation.set(-pitch,h,roll);fw.forEach(w=>w.rotation.y=-st*.35);wh.forEach(w=>w.rotation.x=spin);if(sw)sw.rotation.z=st*1.6;
 const sh=(shake*.25+v/90*.01)*(Math.random()-.5);shake=Math.max(0,shake-dt*2);car.updateMatrixWorld();
 if(chase){cam.position.copy(car.localToWorld(new V3(0,2.4,-7.5)));cam.lookAt(car.localToWorld(new V3(0,.6,4)))}else{cam.position.copy(car.localToWorld(new V3(0,.84+sh*.3,.1)));cam.lookAt(car.localToWorld(new V3(sh,.8+sh,6)))}
@@ -232,6 +298,7 @@ function applySettings(){
  if(haloMast)haloMast.visible=!!settings.halo;
  haloDetails.forEach(part=>part.visible=!!settings.halo);
  ai.setHaloVisible(settings.halo);
+ remoteMeshes.forEach(part=>{if(part.mesh.userData.haloPart)part.mesh.visible=!!settings.halo});
  if(mg&&AC)mg.gain.setTargetAtTime(state==='paused'?0:settings.volume,AC.currentTime,.05);
 }
 function updateRain(dt){
@@ -277,6 +344,7 @@ $('pauseResume').addEventListener('click',togglePause);
 $('pauseOpenSettings').addEventListener('click',()=>{$('pauseMain').hidden=true;$('pauseSettings').hidden=false;syncSettingsUI()});
 $('pauseBack').addEventListener('click',()=>{$('pauseSettings').hidden=true;$('pauseMain').hidden=false});
 $('pauseRestart').addEventListener('click',()=>{
+ if(multiplayerConfig)return;
  clearInput();ai.reset();place(N-6);px-=R[idx][0]*1.8;pz-=R[idx][1]*1.8;py=gy();
  gt=0;cd=0;litN=0;lastCarContact=-10;lap=0;lapStart=best=last=null;half=false;edge=0;spin=0;shake=0;chase=false;
  state='count';pausedFrom=null;releaseAt=4.95+Math.random()*.85;

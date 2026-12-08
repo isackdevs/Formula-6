@@ -163,4 +163,19 @@ const lod=compressed.buffer.slice(compressed.byteOffset,compressed.byteOffset+co
 context.mobileLod=lod;
 vm.runInContext('ai.useMercedes(car,sc,true,mobileLod)',context);
 assert(vm.runInContext('ai.parts[0].mesh.geometry.index.count < car.children[0].children[0].children[0].geometry.index.count',context),'Mobile NPCs use a reduced-triangle Mercedes LOD');
+message({type:'race-config',settings:{playerName:'HAM',multiplayer:{self:'first',host:'first',npcs:false,laps:8,startAt:Date.now()+25000,players:[{id:'first',name:'Lewis Hamilton'},{id:'second',name:'Max Verstappen'}]}}});
+assert.equal(vm.runInContext('ai.bots.length',context),0,'No-NPC lobby removes AI competitors');
+assert.equal(vm.runInContext('remoteMeshes.length>15',context),true,'Remote racer renders shared Mercedes meshes');
+assert.equal(vm.runInContext('peers.length',context),1);
+assert.equal(vm.runInContext('timing.rows.size',context),2,'Tower shows only real racers when NPCs are disabled');
+assert.equal(element('racePing').hidden,false,'Ping HUD is visible only in multiplayer');
+assert.equal(element('pauseRestart').hidden,true,'Network race cannot restart unilaterally');
+message({type:'race-ping',ms:83});assert.equal(element('racePing').textContent,'83 ms');
+message({type:'race-snapshot',players:[{id:'second',x:170,y:0,z:-51,h:1,speed:40,meters:100}],npcs:[]});
+assert.equal(vm.runInContext('peers[0].s',context),100,'Remote race position reaches the live timing tower');
+vm.runInContext('drawPeers(.016)',context);
+assert.equal(vm.runInContext('peers[0].slot',context),14,'The guest occupies the next actual grid slot');
+message({type:'race-config',settings:{playerName:'VER',multiplayer:{self:'second',host:'first',npcs:false,laps:8,startAt:Date.now()+25000,players:[{id:'first',name:'Lewis Hamilton'},{id:'second',name:'Max Verstappen'}]}}});
+assert.equal(vm.runInContext('peers[0].slot',context),13,'A joining racer must not render the host in their own grid slot');
+
 console.log('Race smoke passed: model load, weather/halo, start lights, throttle, pause/resume and exit.');
