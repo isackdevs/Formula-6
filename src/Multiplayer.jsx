@@ -67,7 +67,8 @@ export default function Multiplayer({root}){
    else if(m.type==='race_start'){
     racing.current=true;setOpen(false);setInvite(null);
     root.current?.dispatchEvent(new CustomEvent('f6-start-multiplayer',{detail:{...m,self:user.id}}));
-   }else if(m.type==='snapshot')root.current?.dispatchEvent(new CustomEvent('f6-multi-snapshot',{detail:m}));
+   }else if(m.type==='race_go')root.current?.dispatchEvent(new CustomEvent('f6-multi-go',{detail:m.startAt}));
+   else if(m.type==='snapshot')root.current?.dispatchEvent(new CustomEvent('f6-multi-snapshot',{detail:m}));
    else if(m.type==='pong')root.current?.dispatchEvent(new CustomEvent('f6-multi-ping',{detail:Math.max(0,Date.now()-m.sent)}));
    else if(m.type==='race_finished'){racing.current=false;setMessage(`${m.winner} won the race!`);root.current?.dispatchEvent(new CustomEvent('f6-multi-finished',{detail:m.winner}))}
    else if(m.type==='race_ended'){racing.current=false;setLobby(null);setMessage(m.reason);root.current?.dispatchEvent(new Event('f6-multi-ended'))}
@@ -76,9 +77,11 @@ export default function Multiplayer({root}){
   ws.onerror=()=>setMessage('Multiplayer is temporarily unavailable. Tap Try Again in a moment.');
   ws.onclose=()=>{clearInterval(pingTimer.current);if(!stopped){setConnected(false);setOnline([]);setLobby(null);setMessage('Multiplayer disconnected. Tap Try Again.');if(racing.current){racing.current=false;root.current?.dispatchEvent(new Event('f6-multi-ended'))}}};
   const raceState=e=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'state',position:e.detail.position,npcs:e.detail.npcs}))};
+  const raceReady=()=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'race_ready'}))};
+  root.current?.addEventListener('f6-multi-ready',raceReady);
   const leaveRace=()=>{racing.current=false;if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'leave'}))};
   root.current?.addEventListener('f6-race-state',raceState);root.current?.addEventListener('f6-multi-leave',leaveRace);
-  return()=>{stopped=true;clearInterval(pingTimer.current);root.current?.removeEventListener('f6-race-state',raceState);root.current?.removeEventListener('f6-multi-leave',leaveRace);ws.close();if(socket.current===ws)socket.current=null;setConnected(false)};
+  return()=>{stopped=true;clearInterval(pingTimer.current);root.current?.removeEventListener('f6-race-state',raceState);root.current?.removeEventListener('f6-multi-ready',raceReady);root.current?.removeEventListener('f6-multi-leave',leaveRace);ws.close();if(socket.current===ws)socket.current=null;setConnected(false)};
  },[user?.id,profile?.id,retry,root]);
  const reconnect=()=>{setMessage('Connecting to multiplayer…');setRetry(n=>n+1)};
  const enterLobby=kind=>{if(!profile){setEditing(true);setMessage('Complete your profile first.');return}setView(kind);setMessage('')};

@@ -5,6 +5,7 @@ import GRID_VIDEO from './assets/startinggrid.mp4';
 import OPEN_IMG from './assets/opening.jpg';
 import START_TITLE from './assets/start-title.png';
 import OPEN_VID from './assets/opening.mp4';
+import AERIAL_IMG from './assets/sepang-aerial.svg';
 import playVid from './assets/play.mp4';
 import menuVid from './assets/menu.mp4';
 import settingsVid from './assets/settings.mp4';
@@ -14,7 +15,7 @@ const VIDS={play:playVid,menu:menuVid,settings:settingsVid};
 export function mountFormula6(root){
 const VW=1122,VH=792,P=(x,y)=>[x-VW/2,VH/2-y];
 const cv=root.querySelector('#c'),hint=root.querySelector('#hint'),backBtn=root.querySelector('#back');
-const coarsePointer=matchMedia('(pointer:coarse)').matches;
+const coarsePointer=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:!coarsePointer,powerPreference:'high-performance'});
 // Keep the aerial view in the GPU budget, especially on high-DPI phones.
 const maxAerialScale=coarsePointer?.8:1;
@@ -187,7 +188,7 @@ menu.stage.visible=false;hint.style.display='none';
 listen(menu.v,'ended',()=>{});
 
 let S=1,mx=-1e4,my=-1e4,sel=-1,kbd=false,par=0,drag=false;
-let flyover=null,flyoverPromise=null,flyoverStart=0,lastAerialRender=0,sequence='idle';
+let flyover=null,flyoverPromise=null,flyoverStart=0,lastAerialRender=0,sequence='idle',sequenceId=0;
 let aerialFrameMs=coarsePointer?33:20;
 let slowAerialFrames=0;
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);
@@ -236,9 +237,11 @@ const gridScr=root.querySelector('#gridscr');
 const gridVid=root.querySelector('#gridvid');
 const gridPlayerPlate=root.querySelector('#gridPlayerPlate');
 const multiGridIntro=root.querySelector('#multiGridIntro');
+const aerialFallback=root.querySelector('#aerialFallback');
+aerialFallback.style.backgroundImage=`url(${AERIAL_IMG})`;
 let multiplayer=null;
 const raceFrame=root.querySelector('#raceframe');
-let raceReady=false,raceFadeStart=0,gridLastTime=0,gridLastProgressWall=0;
+let raceReady=false,raceRendered=false,multiReadySent=false,raceFadeStart=0,gridLastTime=0,gridLastProgressWall=0;
 const shade=root.querySelector('#sequenceShade');
 const aerialStatus=root.querySelector('#aerialStatus');
 const sponsors=root.querySelector('#sepangSponsors');
@@ -258,7 +261,7 @@ listen(window,'message',event=>{
     raceFrame.contentWindow.postMessage({type:'race-config',settings:{weather:state.weather,halo:state.halo,volume:state.vol,difficulty:state.difficulty,playerName:state.playerName,multiplayer}},location.origin);
     if(sequence==='raceStarting')raceFrame.contentWindow.postMessage({type:'prepare-race'},location.origin);
   }
-  if(event.data?.type==='race-rendered'&&sequence==='raceStarting')revealRace();
+  if(event.data?.type==='race-rendered'&&sequence==='raceStarting'){raceRendered=true;reportMultiplayerReady();revealRace();}
   if(event.data?.type==='race-settings'&&sequence==='race'){
     const settings=event.data.settings;
     if(settings && Number.isInteger(settings.weather)&&settings.weather>=0&&settings.weather<=2)setW(settings.weather);
@@ -272,19 +275,20 @@ listen(window,'message',event=>{
 listen(root,'f6-start-multiplayer',event=>{if(sequence!=='idle')return;multiplayer=event.detail;startLoading();});
 listen(root,'f6-multi-snapshot',event=>{if(multiplayer&&raceReady)raceFrame.contentWindow?.postMessage({type:'race-snapshot',players:event.detail.players,npcs:event.detail.npcs},location.origin)});
 listen(root,'f6-multi-ping',event=>{if(multiplayer&&raceReady)raceFrame.contentWindow?.postMessage({type:'race-ping',ms:event.detail},location.origin)});
-listen(root,'f6-multi-ended',()=>{if(!multiplayer)return;if(sequence==='race')exitRace();else {raceFrame.removeAttribute('src');raceReady=false;loadScr.style.display='none';multiGridIntro.hidden=true;if(flyover){flyover.dispose();flyover=null;flyoverPromise=null}endSequence(250)}});
+listen(root,'f6-multi-ended',()=>{if(!multiplayer)return;if(sequence==='race')exitRace();else {raceFrame.removeAttribute('src');raceReady=false;loadScr.style.display='none';multiGridIntro.hidden=true;cinVid.pause();if(flyover){flyover.dispose();flyover=null;flyoverPromise=null}endSequence(250)}});
+listen(root,'f6-multi-go',event=>{if(!multiplayer||sequence!=='raceStarting')return;multiplayer.startAt=event.detail;if(raceReady)raceFrame.contentWindow?.postMessage({type:'race-start-time',startAt:event.detail},location.origin);revealRace();});
 listen(root,'f6-multi-finished',event=>{if(multiplayer&&raceReady)raceFrame.contentWindow?.postMessage({type:'race-finished',winner:event.detail},location.origin)});
 listen(soundButton,'click',()=>{
   music.play().then(()=>{soundButton.hidden=true;}).catch(()=>{});
 });
 
 function prepareFlyover(){
-  if(flyoverPromise)return;
+  if(flyoverPromise||coarsePointer)return; // Avoid decoding the 17 MB GLB on the mobile main thread.
   // Bound a stalled network/model decode; never strand the player under black.
   let expired=false;
   const loading=loadSepangFlyover();
   const deadline=new Promise((_,reject)=>{
-    const id=setTimeout(()=>{expired=true;reject(new Error('Aerial model load timed out'))},45000);
+    const id=setTimeout(()=>{expired=true;reject(new Error('Aerial model load timed out'))},8000);
     loading.finally(()=>clearTimeout(id)).catch(()=>{});
   });
   loading.then(model=>{if(expired||disposed)model.dispose()}).catch(()=>{});
@@ -305,8 +309,8 @@ function startLoading(){
   root.dispatchEvent(new CustomEvent('f6-screen',{detail:'sequence'}));
   difficultyControl.hidden=true;
   [menu.v,sett.v,plays.v].forEach(v=>v.pause());
-  raceReady=false;
-  raceFrame.src='/race.html'; // Load the race during the loading bar, not over either cinematic.
+  raceReady=false;raceRendered=false;multiReadySent=false;
+  if(!coarsePointer)raceFrame.src='/race.html'; // On phones defer the heavy race scene until after the aerial.
   prepareFlyover();
   loadScr.style.display='flex';
   loadScr.style.opacity='0';
@@ -333,34 +337,31 @@ function runLoadingBar(){
     loadLbl.textContent='DONE!';
     loadProgress.style.transition='opacity .6s';
     loadProgress.style.opacity='0';
-    later(multiplayer?playMultiplayerGrid:playCinematic,700);
+    later(playCinematic,700);
   }
   raf(tick);
 }
 
-function playMultiplayerGrid(){
+function buildMultiplayerRoster(){
  if(!multiplayer)return;
- sequence='multiGrid';
- loadScr.style.display='none';
- gridVid.style.display='none';
- multiGridIntro.hidden=false;
- const count=multiplayer.players.length;
  multiGridIntro.replaceChildren();
- const title=document.createElement('strong');title.textContent='F6 STARTING GRID';multiGridIntro.append(title);
+ const title=document.createElement('strong');title.textContent='STARTING GRID';multiGridIntro.append(title);
  const list=document.createElement('ul');
- for(const player of multiplayer.players){const item=document.createElement('li');item.textContent=`${player.name} · #${player.number}`;list.append(item)}
+ multiplayer.players.forEach((player,index)=>{
+  const item=document.createElement('li');
+  const slot=document.createElement('small');slot.textContent=String(index+1).padStart(2,'0');
+  const name=document.createElement('span');name.textContent=player.name;
+  const number=document.createElement('small');number.textContent=`#${player.number}`;
+  item.append(slot,name,number);list.append(item);
+ });
  multiGridIntro.append(list);
- const note=document.createElement('p');note.textContent=`${multiplayer.laps} LAP${multiplayer.laps===1?'':'S'} · ${multiplayer.npcs?`${Math.max(0,14-count)} NPCs`:'NO NPCs'}`;multiGridIntro.append(note);
- gridScr.style.display='flex';gridScr.style.opacity='0';raf(()=>gridScr.style.opacity='1');
- later(()=>{if(sequence!=='multiGrid')return;
-   gridScr.style.opacity='0';
-   later(()=>{gridScr.style.display='none';multiGridIntro.hidden=true;gridVid.style.display='block';},900);
-   sequence='black';beginMusicAndFlyover();
- },multiplayer.npcs?3500:2500);
+ const note=document.createElement('p');note.textContent=`${multiplayer.laps} LAPS · ${multiplayer.npcs?'WITH NPCs':'DRIVERS ONLY'}`;multiGridIntro.append(note);
+ multiGridIntro.hidden=false;
 }
 
 function playCinematic(){
   sequence='video';
+  const playback=++sequenceId;
   cinScr.style.display='flex';
   cinScr.style.opacity='0';
   cinVid.muted=false;
@@ -371,6 +372,7 @@ function playCinematic(){
     later(()=>{loadScr.style.display='none';cinScr.style.background='#000';},700);
   };
   const finish=()=>{
+    if(sequence!=='video'||playback!==sequenceId)return;
     cinVid.removeEventListener('playing',onPlaying);
     cinVid.removeEventListener('ended',finish);
     // Keep the screen completely black for two seconds after the video.
@@ -385,6 +387,7 @@ function playCinematic(){
     sequence='black';
     later(beginMusicAndFlyover,2000);
   };
+  later(()=>{if(sequence==='video'&&playback===sequenceId)finish();},35000);
   listen(cinVid,'playing',onPlaying,{once:true});
   listen(cinVid,'ended',finish,{once:true});
   cinVid.play().catch(()=>{
@@ -394,29 +397,27 @@ function playCinematic(){
 }
 
 function beginMusicAndFlyover(){
-  // The scene has been loading during the bar and the video. If it is still
-  // decoding, explain the wait instead of showing an apparently frozen screen.
+  if(sequence!=='black')return;
+  const playback=sequenceId;
   aerialStatus.textContent='Loading aerial view…';
-  later(()=>{if(sequence==='black')aerialStatus.hidden=false;},350);
-  flyoverPromise.then(model=>{
-    if(disposed)return;
+  if(!coarsePointer)later(()=>{if(sequence==='black')aerialStatus.hidden=false;},350);
+  // Mobile uses a light track-derived aerial rather than decoding the huge GLB.
+  // Desktop also uses it if the model misses its deadline; neither path skips the grid.
+  Promise.resolve(flyoverPromise).then(model=>{
+    if(disposed||sequence!=='black'||playback!==sequenceId)return;
     aerialStatus.hidden=true;
-    if(!model){endSequence(800);return;}
-    music.currentTime=0;
-    music.volume=state.vol;
+    music.currentTime=0;music.volume=state.vol;
     music.play().catch(()=>{if(!disposed&&sequence!=='idle')soundButton.hidden=false;});
-    sequence='flyover';
-    hint.style.display='none';
-    flyoverStart=performance.now();
-    flyover.update(0);
-    // Compile the model's materials while the black overlay still covers the canvas.
-    renderer.render(flyover.scene,flyover.camera);
+    sequence='flyover';hint.style.display='none';flyoverStart=performance.now();
+    if(model){
+      flyover.update(0);
+      renderer.render(flyover.scene,flyover.camera);
+    }else{
+      aerialFallback.hidden=false;
+      aerialFallback.classList.add('active');
+    }
     shade.style.transition='opacity .9s ease';
-    raf(()=>{
-      shade.style.opacity='0';
-      sponsors.style.opacity='1';
-    });
-    // Show the supplied sponsor artwork at the bottom for ten seconds.
+    raf(()=>{shade.style.opacity='0';sponsors.style.opacity='1';});
     later(()=>{sponsors.style.opacity='0';},10000);
   });
 }
@@ -427,7 +428,8 @@ function beginGridVideo(){
   if(sequence!=='flyover')return;
   sequence='gridStarting';
   gridLastProgressWall=Date.now();gridLastTime=0;
-  gridPlayerPlate.hidden=!state.profile;gridPlayerPlate.classList.remove('active');
+  gridPlayerPlate.hidden=!state.profile||!!multiplayer;gridPlayerPlate.classList.remove('active');
+  if(multiplayer){buildMultiplayerRoster();multiGridIntro.classList.remove('gridFallback');}
   gridVid.currentTime=0;
   if(!raceFrame.getAttribute('src'))raceFrame.src='/race.html';
   gridScr.style.display='flex';
@@ -445,6 +447,7 @@ function beginGridVideo(){
   }},5000);
   later(()=>{if(sequence==='gridStarting'&&!document.hidden&&Date.now()-gridLastProgressWall>30000){
     aerialStatus.hidden=true;
+    if(multiplayer){buildMultiplayerRoster();gridScr.style.opacity='1';multiGridIntro.classList.add('active','gridFallback');}
     console.warn('Grid video stalled; continuing to the race');
     beginRaceTransition();
   }},30000);
@@ -454,7 +457,8 @@ function beginGridVideo(){
     else listen(gridVid,'loadeddata',reveal,{once:true});
   }).catch(error=>{
     console.error('Starting-grid video could not play',error);
-    gridScr.style.display='none';
+    if(multiplayer){buildMultiplayerRoster();gridScr.style.opacity='1';multiGridIntro.classList.add('active','gridFallback');}
+    else gridScr.style.display='none';
     beginRaceTransition();
   });
 }
@@ -472,22 +476,27 @@ listen(document,'visibilitychange',resumeMediaAfterFocus);
 listen(window,'focus',resumeMediaAfterFocus);
 listen(window,'pageshow',resumeMediaAfterFocus);
 
+function reportMultiplayerReady(){
+  if(multiplayer&&sequence==='raceStarting'&&raceRendered&&!multiReadySent){multiReadySent=true;root.dispatchEvent(new Event('f6-multi-ready'));}
+}
+
 function beginRaceTransition(){
-  if(!['gridVideo','gridStarting'].includes(sequence)&&!(multiplayer&&sequence==='flyover'))return;
+  if(!['gridVideo','gridStarting'].includes(sequence))return;
   sequence='raceStarting';
   // Hold the final grid frame if the car/track need more time to load.
-  gridVid.pause();gridPlayerPlate.classList.remove('active');
+  gridVid.pause();gridPlayerPlate.classList.remove('active');if(!multiGridIntro.classList.contains('gridFallback'))multiGridIntro.classList.remove('active');
   if(raceReady)raceFrame.contentWindow?.postMessage({type:'prepare-race'},location.origin);
+  reportMultiplayerReady();
 }
 
 function revealRace(){
-  if(sequence!=='raceStarting'||disposed)return;
+  if(sequence!=='raceStarting'||disposed||!raceRendered||multiplayer&&!multiplayer.startAt)return;
   sequence='race';
   raceFadeStart=performance.now();
   raceFrame.classList.add('visible');
   raf(()=>{raceFrame.style.opacity='1';gridScr.style.opacity='0';});
   later(()=>{
-    gridScr.style.display='none';
+    gridScr.style.display='none';multiGridIntro.hidden=true;multiGridIntro.classList.remove('active','gridFallback');aerialFallback.hidden=true;aerialFallback.classList.remove('active');
     music.pause();music.currentTime=0;
     soundButton.hidden=true;
     if(flyover){flyover.dispose();flyover=null;}
@@ -497,14 +506,15 @@ function revealRace(){
 }
 
 function exitRace(){
+  sequenceId++;
   raceFrame.classList.remove('visible');
   raceFrame.style.opacity='0';
   raceFrame.removeAttribute('src'); // Stops the race animation, input and engine audio.
-  gridVid.pause();gridPlayerPlate.classList.remove('active');gridScr.style.display='none';
+  gridVid.pause();gridPlayerPlate.classList.remove('active');gridScr.style.display='none';multiGridIntro.hidden=true;multiGridIntro.classList.remove('active','gridFallback');aerialFallback.hidden=true;aerialFallback.classList.remove('active');
   shade.style.display='none';shade.classList.remove('active');shade.style.opacity='0';
   music.pause();music.currentTime=0;soundButton.hidden=true;
   flyoverPromise=null; // The cinematic model was disposed when the race began.
-  raceReady=false;sequence='idle';
+  raceReady=false;raceRendered=false;multiReadySent=false;sequence='idle';
   if(multiplayer){root.dispatchEvent(new Event('f6-multi-leave'));multiplayer=null}
   go('menu');menu.v.play().catch(()=>{});
   hint.style.display='';
@@ -512,6 +522,7 @@ function exitRace(){
 }
 
 function endSequence(fadeMs){
+  sequenceId++;cinVid.pause();cinScr.style.display='none';loadScr.style.display='none';multiGridIntro.hidden=true;multiGridIntro.classList.remove('active','gridFallback');aerialFallback.hidden=true;aerialFallback.classList.remove('active');
   if(!flyover)flyoverPromise=null; // Retry the model on the next play attempt.
   aerialStatus.hidden=true;
   sequence='idle';
@@ -544,11 +555,11 @@ function frame(now){
  }
  if(sequence==='flyover'||sequence==='gridStarting'||sequence==='raceStarting'){
   const elapsed=now-flyoverStart;
-  flyover.update(elapsed/1000);
-  if(sequence==='flyover'&&elapsed>=(multiplayer?10000:15000)){if(multiplayer)beginRaceTransition();else beginGridVideo();}
+  flyover?.update(elapsed/1000);
+  if(sequence==='flyover'&&elapsed>=15000)beginGridVideo();
   // Once the grid film is on screen, freeze the aerial renderer entirely.
   // Rendering two WebGL scenes while decoding video caused dropped grid frames.
-  if((sequence==='flyover'||(sequence==='gridStarting'&&gridScr.style.opacity==='0'))&&now-lastAerialRender>=aerialFrameMs){
+  if((sequence==='flyover'||(sequence==='gridStarting'&&gridScr.style.opacity==='0'))&&flyover&&now-lastAerialRender>=aerialFrameMs){
     const lastAerialRenderBefore=lastAerialRender;
     const before=performance.now();
     renderer.render(flyover.scene,flyover.camera);
@@ -571,11 +582,12 @@ function frame(now){
   return;
  }
  if(sequence==='gridVideo'){
-  gridPlayerPlate.classList.toggle('active',!!state.profile&&gridVid.currentTime>=4.35&&gridVid.currentTime<=8.9);
+  gridPlayerPlate.classList.toggle('active',!!state.profile&&!multiplayer&&gridVid.currentTime>=4.35&&gridVid.currentTime<=8.9);
+  if(multiplayer)multiGridIntro.classList.toggle('active',gridVid.currentTime<=8.9);
   if(gridVid.currentTime>gridLastTime+.08){gridLastTime=gridVid.currentTime;gridLastProgressWall=Date.now();}
   if(gridVid.duration&&gridVid.currentTime>=gridVid.duration-1.2)beginRaceTransition();
   else if(!document.hidden&&Date.now()-gridLastProgressWall>20000){
-    aerialStatus.hidden=true;console.warn('Grid video stopped progressing; continuing to race');beginRaceTransition();
+    aerialStatus.hidden=true;if(multiplayer){buildMultiplayerRoster();gridScr.style.opacity='1';multiGridIntro.classList.add('active','gridFallback');}console.warn('Grid video stopped progressing; continuing to race');beginRaceTransition();
   }
   // Video composites natively: avoid a 60 fps JavaScript loop while it plays.
   later(()=>raf(frame),200);return;

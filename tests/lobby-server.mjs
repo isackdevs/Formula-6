@@ -25,8 +25,16 @@ try{
  emit(a,{type:'options',laps:8,npcs:false});assert.equal((await message(a,'lobby')).laps,8);
  emit(a,{type:'invite',friend:ids.b});assert.equal((await message(b,'invite')).code,lobby.code);
  emit(a,{type:'start'});const start=await message(a,'race_start');
- assert.equal(start.players.length,2);assert.equal(start.laps,8);assert.equal(start.npcs,false);assert(start.startAt>Date.now());
+ assert.equal(start.players.length,2);assert.equal(start.laps,8);assert.equal(start.npcs,false);assert.equal(start.startAt,null);
  assert.equal(rooms.get(lobby.code).phase,'race');
+ emit(a,{type:'state',position:{x:100,y:2,z:30,h:0,speed:20}});
+ assert.equal(rooms.get(lobby.code).startAt,null,'No network race runs before both presentations finish');
+ emit(a,{type:'race_ready'});
+ assert.equal(rooms.get(lobby.code).startAt,null,'First racer waits at the final grid frame');
+ const aGo=message(a,'race_go'),bGo=message(b,'race_go');
+ emit(b,{type:'race_ready'});
+ const go=await aGo;assert(go.startAt>Date.now()+9000);
+ assert.equal((await bGo).startAt,go.startAt);
  rooms.get(lobby.code).startAt=Date.now()-8000;
  emit(a,{type:'state',position:{x:100,y:2,z:30,h:0,speed:20,meters:40,lap:1}});
  const snap=await message(b,'snapshot');assert(snap.players.some(p=>p.id===ids.a));
