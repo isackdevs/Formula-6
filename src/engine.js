@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {loadSepangFlyover} from './sepangFlyover';
 import START_MUSIC from '../startinggrid.mp3';
 import GRID_VIDEO from './assets/startinggrid.mp4';
+import MULTI_GRID_VIDEO from './assets/multiplayer-grid.mp4';
 import OPEN_IMG from './assets/opening.jpg';
 import START_TITLE from './assets/start-title.png';
 import OPEN_VID from './assets/opening.mp4';
@@ -241,7 +242,7 @@ const aerialFallback=root.querySelector('#aerialFallback');
 aerialFallback.style.backgroundImage=`url(${AERIAL_IMG})`;
 let multiplayer=null;
 const raceFrame=root.querySelector('#raceframe');
-let raceReady=false,raceRendered=false,raceFadeStart=0,gridLastTime=0,gridLastProgressWall=0,gridShowAt=0,gridDuration=10000;
+let raceReady=false,raceRendered=false,raceFadeStart=0,gridLastTime=0,gridLastProgressWall=0,gridShowAt=0,gridSegments=[];
 const shade=root.querySelector('#sequenceShade');
 const aerialStatus=root.querySelector('#aerialStatus');
 const sponsors=root.querySelector('#sepangSponsors');
@@ -342,62 +343,55 @@ function runLoadingBar(){
   raf(tick);
 }
 
-function buildMultiplayerGrid(){
- const players=multiplayer.players;
- gridDuration=Math.max(10000,Math.ceil(players.length/2)*2800);
- gridShowAt=Date.now();
+// The original grid film has seven two-car shots in reverse grid order.
+// Multiplayer uses its derived blank-caption version, preserving the supplied
+// title, Mercedes sidewalls, red markers and transitions. Only real names and
+// race positions are superimposed; the baked Russell/PLAYER/NPC captions are gone.
+const GRID_SHOTS=[
+ {start:4.4,end:8.9,slots:[13,14]},
+ {start:9.0,end:14.3,slots:[11,12]},
+ {start:14.5,end:19.2,slots:[9,10]},
+ {start:19.3,end:23.7,slots:[7,8]},
+ {start:23.8,end:28.8,slots:[5,6]},
+ {start:28.9,end:33.0,slots:[3,4]},
+ {start:33.1,end:37.85,slots:[1,2]}
+];
+function gridTimeline(){
+ const shots=multiplayer.npcs?GRID_SHOTS:GRID_SHOTS.filter(shot=>shot.slots[0]<=multiplayer.players.length);
+ return [{start:0,end:4.35,slots:null},...shots];
+}
+function gridPosition(n){return n+(n%10===1&&n%100!==11?'ST':n%10===2&&n%100!==12?'ND':n%10===3&&n%100!==13?'RD':'TH')}
+function showGridShot(shot){
+ if(!shot?.slots){multiGridIntro.classList.remove('active');return;}
+ if(multiGridIntro.dataset.shot===String(shot.slots[0]))return;
+ multiGridIntro.dataset.shot=String(shot.slots[0]);
  multiGridIntro.replaceChildren();
- const heading=document.createElement('header');
- const eyebrow=document.createElement('small');eyebrow.textContent='FORMULA 6 · SEPANG';
- const title=document.createElement('strong');title.textContent='STARTING GRID';
- const subtitle=document.createElement('span');subtitle.textContent=`${players.length} DRIVERS · ${multiplayer.laps} ${multiplayer.laps===1?'LAP':'LAPS'} · ${multiplayer.npcs?'NPC FIELD':'DRIVERS ONLY'}`;
- heading.append(eyebrow,title,subtitle);multiGridIntro.append(heading);
- const cards=document.createElement('div');cards.className='gridDrivers';
- const names=players.map(p=>p.name.toLowerCase());
- players.forEach((player,index)=>{
-  const card=document.createElement('article');card.className='gridDriver';
-  const slot=document.createElement('b');slot.className='gridSlot';slot.textContent=String(index+1).padStart(2,'0');
-  const portrait=document.createElement('div');portrait.className='gridHelmet';portrait.setAttribute('aria-hidden','true');
-  const identity=document.createElement('div');identity.className='gridIdentity';
-  const label=document.createElement('small');label.textContent='DRIVER '+(index+1);
-  const name=document.createElement('strong');
-  const distinct=names.indexOf(player.name.toLowerCase())!==index||names.lastIndexOf(player.name.toLowerCase())!==index;
-  // Existing profiles may share a display name. Show their unique account
-  // handles prominently instead of pretending they're different named people.
-  name.textContent=distinct&&player.username?player.username:player.name;
-  const handle=document.createElement('span');handle.textContent=distinct&&player.username?`${player.name} · @${player.username}`:player.username?'@'+player.username:`RACER ${index+1}`;
-  const number=document.createElement('em');number.textContent='#'+player.number;
-  identity.append(label,name,handle);card.append(slot,portrait,identity,number);card.hidden=index>=2;cards.append(card);
+ shot.slots.forEach((slot,index)=>{
+  const racer=multiplayer.players[slot-1],card=document.createElement('div');card.className='gridFilmDriver';
+  const place=document.createElement('strong');place.textContent=gridPosition(slot);
+  const name=document.createElement('b');
+  name.textContent=racer?.name||(multiplayer.npcs?`NPC ${slot-multiplayer.players.length}`:'EMPTY');
+  const number=document.createElement('small');number.textContent=racer?`#${racer.number} · @${racer.username||'racer'}`:'';
+  card.append(place,name,number);multiGridIntro.append(card);
  });
- multiGridIntro.append(cards);
- const strip=document.createElement('div');strip.className='gridRemaining';
- const npcCount=Math.max(0,14-players.length);
- const vacant=document.createElement('span');
- vacant.textContent=npcCount===0?'FULL GRID · 14 DRIVERS':multiplayer.npcs?`${String(players.length+1).padStart(2,'0')} · NPC 1`:`${String(players.length+1).padStart(2,'0')} · EMPTY GRID SLOT`;
- strip.append(vacant);
- if(multiplayer.npcs&&npcCount){const note=document.createElement('span');note.textContent=`${npcCount} NPC${npcCount===1?'':'S'} COMPLETE THE FIELD`;strip.append(note)}
- multiGridIntro.append(strip);
  multiGridIntro.hidden=false;multiGridIntro.classList.add('active');
 }
-
-function beginMultiplayerGrid(){
- if(sequence!=='flyover'||!multiplayer)return;
- sequence='multiGrid';
- gridPlayerPlate.hidden=true;gridVid.pause();gridVid.style.display='none';
- if(!raceFrame.getAttribute('src'))raceFrame.src='/race.html';
- buildMultiplayerGrid();
- gridScr.style.display='flex';gridScr.style.opacity='0';
- raf(()=>{if(sequence==='multiGrid')gridScr.style.opacity='1'});
- // The clock is local to this presentation. A background tab cannot delay
- // another racer or replay a baked film when it returns.
- later(finishMultiplayerGrid,gridDuration);
-}
-function finishMultiplayerGrid(){
- if(sequence!=='multiGrid')return;
- const elapsed=Date.now()-gridShowAt;
- if(elapsed>=gridDuration){beginRaceTransition();return;}
- const page=Math.min(Math.ceil(multiplayer.players.length/2)-1,Math.floor(elapsed/2800));
- multiGridIntro.querySelectorAll('.gridDriver').forEach((card,index)=>{card.hidden=Math.floor(index/2)!==page});
+function syncMultiplayerGrid(force=false){
+ if(!multiplayer||!['gridStarting','gridVideo'].includes(sequence))return;
+ const elapsed=Math.max(0,(Date.now()-gridShowAt)/1000);
+ let remaining=elapsed,shot=gridSegments.at(-1);
+ for(const part of gridSegments){
+  const duration=part.end-part.start;
+  if(remaining<duration){shot=part;break;}
+  remaining-=duration;
+ }
+ const total=gridSegments.reduce((sum,part)=>sum+part.end-part.start,0);
+ if(elapsed>=total){beginRaceTransition();return;}
+ const target=Math.min(shot.end-.04,shot.start+remaining);
+ if(force||Math.abs(gridVid.currentTime-target)>1.5||gridVid.currentTime<shot.start-.15||gridVid.currentTime>shot.end+.15){
+  gridVid.currentTime=target;
+ }
+ showGridShot(shot);
 }
 
 function playCinematic(){
@@ -471,7 +465,9 @@ function beginGridVideo(){
   sequence='gridStarting';
   gridLastProgressWall=Date.now();gridLastTime=0;
   gridPlayerPlate.hidden=!state.profile||!!multiplayer;gridPlayerPlate.classList.remove('active');
-  multiGridIntro.hidden=true;multiGridIntro.classList.remove('active');gridVid.style.display='block';
+  multiGridIntro.hidden=true;multiGridIntro.classList.remove('active');multiGridIntro.dataset.shot='';
+  gridVid.style.display='block';gridVid.src=multiplayer?MULTI_GRID_VIDEO:GRID_VIDEO;
+  gridSegments=multiplayer?gridTimeline():[];gridShowAt=Date.now();
   gridVid.currentTime=0;
   if(!raceFrame.getAttribute('src'))raceFrame.src='/race.html';
   gridScr.style.display='flex';
@@ -503,12 +499,12 @@ function beginGridVideo(){
   });
 }
 
-// Never seek to wall-clock time or restart on tab return. Browser background
-// media throttling is outside the page's control; resume at the decoded frame
-// if the browser suspended it, without skipping or replaying the grid film.
+// Single player resumes the decoded frame without seeking or replaying.
+// Multiplayer catches up to its fixed shared start on tab return; the other
+// racer never waits for this browser's throttled video playback.
 function resumeMediaAfterFocus(){
   if(document.hidden||disposed)return;
-  if(sequence==='multiGrid')finishMultiplayerGrid();
+  if(multiplayer&&['gridStarting','gridVideo'].includes(sequence))syncMultiplayerGrid(true);
   if(sequence==='raceStarting')revealRace();
   gridLastProgressWall=Date.now();
   const video=sequence==='video'?cinVid:['gridStarting','gridVideo'].includes(sequence)?gridVid:null;
@@ -519,7 +515,7 @@ listen(window,'focus',resumeMediaAfterFocus);
 listen(window,'pageshow',resumeMediaAfterFocus);
 
 function beginRaceTransition(){
-  if(!['gridVideo','gridStarting','multiGrid'].includes(sequence))return;
+  if(!['gridVideo','gridStarting'].includes(sequence))return;
   sequence='raceStarting';
   // Hold this client's grid until its own race scene is ready; never wait for a peer.
   gridVid.pause();gridPlayerPlate.classList.remove('active');
@@ -595,7 +591,7 @@ function frame(now){
  if(sequence==='flyover'||sequence==='gridStarting'||sequence==='raceStarting'){
   const elapsed=now-flyoverStart;
   flyover?.update(elapsed/1000);
-  if(sequence==='flyover'&&elapsed>=15000){if(multiplayer)beginMultiplayerGrid();else beginGridVideo();}
+  if(sequence==='flyover'&&elapsed>=15000)beginGridVideo();
   // Once the grid film is on screen, freeze the aerial renderer entirely.
   // Rendering two WebGL scenes while decoding video caused dropped grid frames.
   if((sequence==='flyover'||(sequence==='gridStarting'&&gridScr.style.opacity==='0'))&&flyover&&now-lastAerialRender>=aerialFrameMs){
@@ -620,11 +616,11 @@ function frame(now){
   raf(frame);
   return;
  }
- if(sequence==='multiGrid'){finishMultiplayerGrid();later(()=>raf(frame),200);return;}
  if(sequence==='gridVideo'){
+  if(multiplayer)syncMultiplayerGrid();
   gridPlayerPlate.classList.toggle('active',!!state.profile&&!multiplayer&&gridVid.currentTime>=4.35&&gridVid.currentTime<=8.9);
   if(gridVid.currentTime>gridLastTime+.08){gridLastTime=gridVid.currentTime;gridLastProgressWall=Date.now();}
-  if(gridVid.duration&&gridVid.currentTime>=gridVid.duration-1.2)beginRaceTransition();
+  if(!multiplayer&&gridVid.duration&&gridVid.currentTime>=gridVid.duration-1.2)beginRaceTransition();
   else if(!document.hidden&&Date.now()-gridLastProgressWall>20000){
     aerialStatus.hidden=true;console.warn('Grid video stopped progressing; continuing to race');beginRaceTransition();
   }

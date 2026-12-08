@@ -2,36 +2,41 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync('src/engine.js','utf8');
-const build=source.slice(source.indexOf('function buildMultiplayerGrid(){'),source.indexOf('function beginMultiplayerGrid(){'));
-const finish=source.slice(source.indexOf('function finishMultiplayerGrid(){'),source.indexOf('function playCinematic(){'));
+const code=source.slice(source.indexOf('const GRID_SHOTS=['),source.indexOf('function playCinematic(){'));
 class Element {
- constructor(tag){this.tag=tag;this.children=[];this.hidden=false;this.className='';this.textContent='';this.classList={add:()=>{}}}
+ constructor(tag){this.tag=tag;this.children=[];this.hidden=false;this.textContent='';this.dataset={};this.classes=new Set();this.classList={add:(name)=>this.classes.add(name),remove:(name)=>this.classes.delete(name)}}
  append(...children){this.children.push(...children)}
  replaceChildren(){this.children=[]}
- setAttribute(){}
- querySelectorAll(selector){return selector==='.gridDriver'?this.descendants().filter(e=>e.className==='gridDriver'):[]}
  descendants(){return this.children.flatMap(child=>[child,...child.descendants()])}
 }
-const root=new Element('grid'),document={createElement:tag=>new Element(tag)};
-let time=1000;
-const DateClock={now:()=>time};
-let multiplayer={players:[{id:'one',name:'Zachary',username:'zach_a',number:67},{id:'two',name:'Zachary',username:'zach_b',number:67}],laps:1,npcs:false};
-const ctx=vm.createContext({document,multiGridIntro:root,multiplayer,Date:DateClock,Math,String,console,gridDuration:0,gridShowAt:0,sequence:'multiGrid',beginRaceTransition:()=>{ctx.transitioned=true}});
-vm.runInContext(build+finish,ctx);
-vm.runInContext('buildMultiplayerGrid()',ctx);
-let cards=root.querySelectorAll('.gridDriver');
-assert.equal(cards.length,2);
-assert.deepEqual(cards.map(card=>card.children[0].textContent),['01','02']);
-assert.deepEqual(cards.map(card=>card.children[2].children[1].textContent),['zach_a','zach_b'],'Two accounts with identical display names are visibly distinct');
-assert(cards.every(card=>card.children[2].children[2].textContent.includes('Zachary')),'True display names remain visible');
-assert(root.descendants().some(el=>el.textContent.includes('03 · EMPTY GRID SLOT')));
-assert(!root.descendants().some(el=>el.textContent.includes('NPC 1')),'Drivers-only grid has no imaginary NPC');
-multiplayer={...multiplayer,npcs:true};ctx.multiplayer=multiplayer;vm.runInContext('buildMultiplayerGrid()',ctx);
-assert(root.descendants().some(el=>el.textContent.includes('03 · NPC 1')));
-const players=Array.from({length:6},(_,i)=>({id:String(i),name:'Driver'+i,username:'driver'+i,number:i+1}));
-ctx.multiplayer={players,laps:3,npcs:false};vm.runInContext('buildMultiplayerGrid()',ctx);
-cards=root.querySelectorAll('.gridDriver');assert.deepEqual(cards.map(card=>card.hidden),[false,false,true,true,true,true]);
-time+=3000;vm.runInContext('finishMultiplayerGrid()',ctx);
-assert.deepEqual(cards.map(card=>card.hidden),[true,true,false,false,true,true],'Additional drivers get full-size timed cards');
-time+=20000;vm.runInContext('finishMultiplayerGrid()',ctx);assert(ctx.transitioned,'Wall-clock expiry completes a backgrounded grid without waiting for other players');
-console.log('Live multiplayer grid passed: unique identities, 1/2 slots, optional NPCs, timed pages and tab return.');
+const root=new Element('grid'),document={createElement:tag=>new Element(tag)},gridVid={currentTime:0};
+let clock=100000,finished=false;
+const racer=(name,username,number)=>({name,username,number});
+const context=vm.createContext({document,multiGridIntro:root,gridVid,gridShowAt:clock,gridSegments:[],sequence:'gridVideo',multiplayer:{players:[racer('Zachary','zachie',67),racer('Zachary','imzachie',67)],npcs:false},Date:{now:()=>clock},Math,String,beginRaceTransition:()=>{finished=true}});
+vm.runInContext(code,context);
+let shots=vm.runInContext('gridTimeline()',context);
+assert.equal(shots.length,2,'Drivers-only uses the supplied film title and the last 1/2 grid shot, no NPC shots');
+assert.equal(shots[0].start,0);assert.equal(shots[1].start,33.1);
+context.gridSegments=shots;
+vm.runInContext('syncMultiplayerGrid(true)',context);
+assert.equal(gridVid.currentTime,0);
+clock+=4500;vm.runInContext('syncMultiplayerGrid()',context);
+assert(gridVid.currentTime>33&&gridVid.currentTime<34,'The original final grid-film shot shows positions 1 and 2');
+const cards=root.children;
+assert.deepEqual(cards.map(c=>c.children[0].textContent),['1ST','2ND']);
+assert.deepEqual(cards.map(c=>c.children[1].textContent),['Zachary','Zachary'],'Never invent different profile display names');
+assert.deepEqual(cards.map(c=>c.children[2].textContent),['#67 · @zachie','#67 · @imzachie'],'Actual accounts remain distinguishable');
+assert(!root.descendants().some(c=>c.textContent.includes('NPC')),'Drivers-only never displays NPC labels');
+clock+=6000;vm.runInContext('syncMultiplayerGrid(true)',context);assert(finished,'Background tab return finishes local film without waiting for another player');
+finished=false;clock=200000;context.gridShowAt=clock;
+context.multiplayer={players:[racer('First','first',7),racer('Second','second',8),racer('Third','third',9)],npcs:false};
+shots=vm.runInContext('gridTimeline()',context);assert.deepEqual(Array.from(shots.slice(1),s=>s.slots[0]),[3,1]);
+vm.runInContext('showGridShot(gridTimeline()[1])',context);
+assert.equal(root.children[0].children[1].textContent,'Third');
+assert.equal(root.children[1].children[1].textContent,'EMPTY');
+assert.equal(root.children[1].children[2].textContent,'','An empty slot has no fake NPC number');
+context.multiplayer.npcs=true;root.dataset.shot='';
+shots=vm.runInContext('gridTimeline()',context);assert.equal(shots.length,8,'NPC races retain every shot of the full original film');
+vm.runInContext('showGridShot(gridTimeline()[6])',context);
+assert.equal(root.children[1].children[1].textContent,'NPC 1','NPCs fill only places after all live racers');
+console.log('Supplied grid film passed: actual 1/2 shot, correct names, no NPCs in drivers-only, and no peer-video wait.');

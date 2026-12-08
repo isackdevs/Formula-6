@@ -49,30 +49,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #aerialFallback{position:fixed;inset:0;z-index:2;background-color:#62675e;background-position:center;background-repeat:no-repeat;background-size:contain;transform:scale(1.3) rotate(-9deg);filter:brightness(.85)}
 #aerialFallback.active{animation:aerialSweep 15s linear both}
 @keyframes aerialSweep{0%{transform:scale(1.35) rotate(-9deg)}33%{transform:scale(1.55) rotate(-3deg)}34%{transform:scale(1.35) rotate(9deg)}66%{transform:scale(1.5) rotate(3deg)}67%{transform:scale(1.4) rotate(-15deg)}100%{transform:scale(1.55) rotate(-8deg)}}
-/* Multiplayer grid is a real per-racer presentation, never a caption over the
-   supplied single-player film (whose portrait, name and 13/14 slots are baked). */
+/* Live captions are aligned with the two halves of the supplied 1280×720
+   starting-grid FILM. No replacement stage, boxes or generic helmets. */
 #multiGridIntro[hidden],#multiGridIntro[hidden].active{display:none}
-#multiGridIntro{position:absolute;inset:0;z-index:3;display:none;box-sizing:border-box;overflow:hidden;padding:clamp(12px,2.5vw,45px);background:radial-gradient(ellipse at 25% 10%,#202b37,#090c15 70%);color:#fff;font:800 clamp(12px,1.8vw,27px)/1.1 "Trebuchet MS",system-ui,sans-serif;pointer-events:none}
-#multiGridIntro.active{display:flex;flex-direction:column;gap:clamp(10px,2vh,30px)}
-#multiGridIntro::before{content:"";position:absolute;inset:0;opacity:.14;background:repeating-linear-gradient(115deg,transparent 0 45px,#fff 46px 47px,transparent 48px 90px);pointer-events:none}
-#multiGridIntro header{position:relative;display:flex;flex-direction:column;gap:.2em;border-left:clamp(5px,.7vw,11px) solid #e10600;padding-left:1em}
-#multiGridIntro header small{font-size:.55em;letter-spacing:.25em;color:#e10600}
-#multiGridIntro header strong{font-size:clamp(25px,5vw,82px);font-style:italic;letter-spacing:-.045em}
-#multiGridIntro header span{font-size:.6em;letter-spacing:.1em;color:#cfd6df}
-.gridDrivers{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:clamp(8px,1.6vw,24px);overflow:auto;scrollbar-width:thin}
-.gridDriver[hidden]{display:none}
-.gridDriver{position:relative;min-width:0;display:flex;align-items:flex-end;padding:clamp(10px,2vw,35px);box-sizing:border-box;overflow:hidden;border:2px solid #727b87;border-top:clamp(5px,.5vw,9px) solid #e10600;background:linear-gradient(155deg,#262b39 0%,#111723 70%);box-shadow:inset 0 0 25px #000a}
-.gridDriver:nth-child(even){border-top-color:#f4d82b}
-.gridSlot{position:absolute;top:4%;left:4%;font:italic 900 clamp(40px,8vw,130px)/1 system-ui,sans-serif;color:#ffffff16}
-.gridHelmet{position:absolute;top:12%;right:6%;width:28%;height:65%;max-width:190px;opacity:.75;background:linear-gradient(155deg,#e10600 38%,#f7f7f3 39% 52%,#182431 53% 67%,#edb800 68%);border-radius:60% 65% 35% 35%;box-shadow:inset -20px -20px 20px #060913bd,0 8px 15px #0009;transform:rotate(-10deg)}
-.gridHelmet::after{content:"";position:absolute;top:45%;left:5%;width:88%;height:19%;border-radius:12px;background:#050b15;box-shadow:0 0 0 3px #dfe4e5}
-.gridIdentity{position:relative;z-index:1;display:flex;flex-direction:column;max-width:80%;min-width:0;gap:2px;text-shadow:0 2px 4px #000}
-.gridIdentity small{font-size:.5em;color:#ffe200;letter-spacing:.16em}
-.gridIdentity strong{font:italic 900 clamp(23px,4vw,64px)/1 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gridIdentity span{font-size:.56em;color:#bfcdd9}
-.gridDriver em{position:absolute;right:4%;bottom:5%;font:italic 900 clamp(29px,5vw,75px)/1 system-ui,sans-serif;color:#ffe200}
-.gridRemaining{position:relative;display:flex;gap:12px;justify-content:space-between;padding:clamp(7px,1vw,16px);border:1px solid #636d76;background:#181e2b;font-size:.7em;letter-spacing:.1em;color:#cdd5dd}
-@media (max-height:480px){#multiGridIntro{padding:8px;gap:5px}#multiGridIntro header strong{font-size:clamp(21px,5vh,37px)}.gridDriver{padding:6px}.gridHelmet{max-width:80px}.gridIdentity strong{font-size:clamp(18px,5vh,30px)}.gridDriver em{font-size:clamp(18px,5vh,32px)}.gridRemaining{padding:4px}}
+#multiGridIntro{display:none;position:absolute;inset:26% 7% 5%;z-index:3;pointer-events:none;color:#fff;text-align:center;font-family:"Trebuchet MS",Arial,sans-serif;text-shadow:0 2px 6px #000}
+#multiGridIntro.active{display:grid;grid-template-columns:44% 44%;gap:12%;align-items:center}
+.gridFilmDriver{height:100%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:5%;box-sizing:border-box;overflow:hidden}
+.gridFilmDriver strong{font:italic 900 clamp(27px,5vw,86px)/1 Arial,sans-serif;letter-spacing:-.065em;margin-bottom:auto;margin-top:8%;color:#fff}
+.gridFilmDriver b{font:italic 900 clamp(24px,4vw,75px)/1 Arial,sans-serif;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+.gridFilmDriver small{font:900 clamp(12px,1.7vw,30px)/1.15 Arial,sans-serif;color:#f3db21;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-top:2%}
+@media(max-height:480px){#multiGridIntro{inset:27% 7% 5%}.gridFilmDriver strong{font-size:clamp(22px,5vh,50px)}.gridFilmDriver b{font-size:clamp(22px,5vh,44px)}.gridFilmDriver small{font-size:clamp(12px,3vh,24px)}}
 /* The player card in the supplied grid film is baked in. Only its name/number
    region is replaced for a signed-in racer while that one scene is on screen. */
 #gridPlayerPlate[hidden]{display:none}

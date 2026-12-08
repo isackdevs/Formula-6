@@ -60,5 +60,6 @@ assert(vm.runInContext('Math.abs(cam.position.y-car.localToWorld(new V3(0,.84,.1
 touch('touchend',[second]);assert.equal(vm.runInContext('touchK.w',ctx),1,'Lifting left does not release gas');
 touch('touchcancel',[first]);assert.equal(vm.runInContext('touchK.w||touchK.a',ctx),0,'Cancelled touches release cleanly');
 for(const fn of listeners.message||[])fn({origin:'http://localhost',data:{type:'race-config',settings:{multiplayer:{self:'first',host:'first',npcs:false,laps:1,startAt:Date.now()+65000,players:[{id:'first',name:'FIRST'},{id:'second',name:'SECOND'}]}}}});
-assert.equal(vm.runInContext('remoteMeshes.length',ctx),3,'Mobile peers use three simple instanced car parts, not the full desktop model');
+assert.equal(vm.runInContext('remoteMeshes.length',ctx),vm.runInContext('ai.parts.length',ctx),'Mobile peers reuse the real Mercedes meshes');
+assert(vm.runInContext('remoteMeshes[0].mesh.geometry===ai.parts[0].mesh.geometry',ctx),'Remote car shares the mobile Mercedes LOD geometry');
 console.log('Mobile race passed: reduced geometry, wheel-height cockpit, simultaneous gas/steer and independent release.');
