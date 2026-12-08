@@ -15,7 +15,8 @@ export function mountFormula6(root){
 const VW=1122,VH=792,P=(x,y)=>[x-VW/2,VH/2-y];
 const cv=root.querySelector('#c'),hint=root.querySelector('#hint'),backBtn=root.querySelector('#back');
 const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+// Cap internal canvas resolution; full-DPR aerial rendering overwhelms mobile GPUs.
+renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1:1.25));
 const scene=new THREE.Scene(),cam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
 
 const bgU={t:{value:0},res:{value:new THREE.Vector2(1,1)},px:{value:0}};
@@ -69,7 +70,7 @@ const later=(fn,delay)=>{const id=setTimeout(()=>{timers.delete(id);if(!disposed
 const raf=(fn)=>requestAnimationFrame(t=>{if(!disposed)fn(t);});
 const hasRVFC='requestVideoFrameCallback' in HTMLVideoElement.prototype;
 function vtex(v){const t=new THREE.Texture(v);t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;
- const tick=()=>{if(disposed)return;t.needsUpdate=true;v.requestVideoFrameCallback(tick);};
+ const tick=()=>{if(disposed)return;if(!v.paused)t.needsUpdate=true;v.requestVideoFrameCallback(tick);};
  if(hasRVFC)v.requestVideoFrameCallback(tick);
  ['seeked','loadeddata'].forEach(e=>listen(v,e,()=>{t.needsUpdate=true;}));return t;}
 function makeScreen(src,items,masks,liveAt,base=0){
@@ -164,7 +165,8 @@ menu.stage.visible=false;hint.style.display='none';
 listen(menu.v,'ended',()=>{});
 
 let S=1,mx=-1e4,my=-1e4,sel=-1,kbd=false,par=0,drag=false;
-let flyover=null,flyoverPromise=null,flyoverStart=0,sequence='idle';
+let flyover=null,flyoverPromise=null,flyoverStart=0,lastAerialRender=0,sequence='idle';
+const aerialFrameMs=matchMedia('(pointer:coarse)').matches?32:16;
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);
  cam.left=-w/2;cam.right=w/2;cam.top=h/2;cam.bottom=-h/2;cam.updateProjectionMatrix();
  S=Math.min(w/VW,h/VH)*1.02;[menu,sett].forEach(s=>s.stage.scale.setScalar(S));plays.stage.scale.setScalar(S*PSC);startG.scale.setScalar(S);dim.scale.set(w,h,1);bgU.res.value.set(w,h);flyover?.resize(w,h);}
@@ -222,10 +224,19 @@ gridVid.muted=true; // The uninterrupted startinggrid.mp3 is the only soundtrack
 gridVid.preload='auto';
 listen(gridVid,'ended',()=>{if(sequence==='gridVideo'||sequence==='gridStarting')beginRaceTransition();});
 listen(window,'message',event=>{
-  if(event.origin===location.origin&&event.source===raceFrame.contentWindow&&event.data?.type==='race-ready'){
+  if(event.origin!==location.origin||event.source!==raceFrame.contentWindow)return;
+  if(event.data?.type==='race-ready'){
     raceReady=true;
+    raceFrame.contentWindow.postMessage({type:'race-config',settings:{weather:state.weather,halo:state.halo,volume:state.vol}},location.origin);
     if(sequence==='raceStarting')revealRace();
   }
+  if(event.data?.type==='race-settings'&&sequence==='race'){
+    const settings=event.data.settings;
+    if(settings && Number.isInteger(settings.weather)&&settings.weather>=0&&settings.weather<=2)setW(settings.weather);
+    if(settings && typeof settings.halo==='boolean')state.halo=settings.halo;
+    if(settings && Number.isFinite(settings.volume))state.vol=Math.max(0,Math.min(1,settings.volume));
+  }
+  if(event.data?.type==='race-exit'&&sequence==='race')exitRace();
 });
 listen(soundButton,'click',()=>{
   music.play().then(()=>{soundButton.hidden=true;}).catch(()=>{});
@@ -247,6 +258,7 @@ function prepareFlyover(){
 function startLoading(){
   if(sequence!=='idle')return;
   sequence='loading';
+  [menu.v,sett.v,plays.v].forEach(v=>v.pause());
   prepareFlyover();
   loadScr.style.display='flex';
   loadScr.style.opacity='0';
@@ -385,8 +397,23 @@ function revealRace(){
   },1000);
 }
 
+function exitRace(){
+  raceFrame.classList.remove('visible');
+  raceFrame.style.opacity='0';
+  raceFrame.removeAttribute('src'); // Stops the race animation, input and engine audio.
+  gridVid.pause();gridScr.style.display='none';
+  shade.style.display='none';shade.classList.remove('active');shade.style.opacity='0';
+  music.pause();music.currentTime=0;soundButton.hidden=true;
+  flyoverPromise=null; // The cinematic model was disposed when the race began.
+  raceReady=false;sequence='idle';
+  go('menu');menu.v.play().catch(()=>{});
+  hint.style.display='';
+  cv.focus();
+}
+
 function endSequence(fadeMs){
   go('menu');
+  menu.v.play().catch(()=>{});
   hint.style.display='';
   sponsors.style.opacity='0';
   gridVid.pause();
@@ -415,14 +442,19 @@ function frame(now){
   const elapsed=now-flyoverStart;
   flyover.update(elapsed/1000);
   if(sequence==='flyover'&&elapsed>=15000)beginGridVideo();
-  renderer.render(flyover.scene,flyover.camera);
+  if((sequence!=='raceStarting'||gridScr.style.display==='none')&&now-lastAerialRender>=aerialFrameMs){
+    renderer.render(flyover.scene,flyover.camera);
+    lastAerialRender=now;
+  }
   raf(frame);
   return;
  }
- if(sequence==='gridVideo'&&gridVid.duration&&gridVid.currentTime>=gridVid.duration-1.2){
-   beginRaceTransition();
+ if(sequence==='gridVideo'){
+  if(gridVid.duration&&gridVid.currentTime>=gridVid.duration-1.2)beginRaceTransition();
+  // The video covers the scene: don't render the menu behind it every frame.
+  raf(frame);return;
  }
-
+ if(sequence==='video'||sequence==='black'){raf(frame);return;}
 
  if(cur==='play'){popT=Math.min(1,popT+dt/.22);const e=1-Math.pow(1-popT,3);plays.stage.scale.setScalar(S*PSC*(.86+.14*e));dim.material.opacity=.5*e;}
  if(cur==='start')promptM.material.opacity=.55+.45*Math.sin(now/450);
