@@ -14,10 +14,11 @@ const RaceTiming=class {
    const trend=document.createElement('span');trend.className='timingTrend';
    const team=document.createElement('span');team.className='timingTeam';team.textContent='M';
    row.append(number,star,name,gap,trend,team);node.appendChild(row);
-   this.rows.set(driver.id,{row,number,gap,trend});
+   this.rows.set(driver.id,{row,number,name,gap,trend});
   }
   this.draw(-30,0,true);
  }
+ setPlayerName(value){this.rows.get('YOU').name.textContent=/^[A-Z0-9]{3}$/.test(value)?value:'YOU'}
  draw(playerMeters,elapsed,force=false){
   if(!force&&elapsed<this.nextDraw)return;
   this.nextDraw=elapsed+.15;

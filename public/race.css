@@ -47,3 +47,20 @@ button{font:800 15px system-ui,sans-serif;cursor:pointer;touch-action:none}butto
 .pauseCard h1{margin:0 0 24px;font-size:clamp(22px,5vw,32px);letter-spacing:.12em;border-bottom:3px solid #e10600;padding-bottom:12px}
 #pauseMain{display:grid;gap:12px}.pauseCard button{color:#fff;background:#203246;border:1px solid #82919f;border-radius:5px;padding:12px 15px;min-height:45px}.pauseCard button:hover,.pauseCard button:focus-visible,.pauseCard button.selected{background:#b71721;border-color:#f47a81}#pauseResume{background:#bb141d!important;border-color:#ef6670!important}
 #pauseSettings{display:grid;gap:12px}#pauseSettings label{display:flex;align-items:center;justify-content:space-between}#pauseVolume{width:100%;accent-color:#e10600}#pauseSettings fieldset{border:1px solid #82919f;display:flex;flex-wrap:wrap;gap:8px;padding:10px}#pauseSettings legend{padding:0 5px}#pauseSettings fieldset button{flex:1;font-size:12px;min-width:74px}.haloToggle{padding:8px 0}.haloToggle input{width:24px;height:24px;accent-color:#e10600}
+/* Keep a deliberate gap beneath the speed HUD, independent of its content. */
+#pauseButton{top:330px;transition:transform .18s,background .18s,box-shadow .18s}
+#pauseButton:hover,#pauseButton:focus-visible{transform:scale(1.1);background:#bd1722;box-shadow:0 0 18px #e10600a0}
+@media(pointer:coarse),(max-width:740px){#pauseButton{top:320px}}
+#pauseMenu:not([hidden]){animation:pauseVeil .26s ease both}
+#pauseMenu:not([hidden]) .pauseCard{animation:pauseCardIn .38s cubic-bezier(.18,.9,.3,1.15) both}
+#pauseMain:not([hidden]) button,#pauseSettings:not([hidden])>*{animation:pauseItemIn .32s ease both}
+#pauseMain button:nth-child(2),#pauseSettings>*:nth-child(2){animation-delay:.05s}
+#pauseMain button:nth-child(3),#pauseSettings>*:nth-child(3){animation-delay:.1s}
+#pauseMain button:nth-child(4),#pauseSettings>*:nth-child(4){animation-delay:.15s}
+.pauseCard button{transition:transform .18s,background .18s,border-color .18s,box-shadow .18s}
+.pauseCard button:hover,.pauseCard button:focus-visible{transform:translateX(5px);box-shadow:0 5px 16px #0008}
+.pauseCard button:active{transform:scale(.96)}
+@keyframes pauseVeil{from{opacity:0}to{opacity:1}}
+@keyframes pauseCardIn{from{opacity:0;transform:translateY(25px) scale(.93)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes pauseItemIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#pauseMenu:not([hidden]),#pauseMenu:not([hidden]) .pauseCard,#pauseMain:not([hidden]) button,#pauseSettings:not([hidden])>*{animation:none}.pauseCard button,#pauseButton{transition:none}}

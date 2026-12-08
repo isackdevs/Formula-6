@@ -6,7 +6,7 @@ const BASE=Math.min(devicePixelRatio,touchDisplay?1.2:1.25);
 let rsc=touchDisplay?.95:1;const minScale=touchDisplay?.85:.8;
 const sc=new THREE.Scene();sc.fog=new THREE.Fog(0xcfe6f2,500,4500);
 const cam=new THREE.PerspectiveCamera(72,1,.3,5200);
-const settings={weather:0,halo:true,volume:.7,difficulty:'normal'};
+const settings={weather:0,halo:true,volume:.7,difficulty:'normal',playerName:'YOU'};
 let haloMesh=null,haloMast=null,pausedFrom=null;
 function rs(){ren.setPixelRatio(BASE*rsc);ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rs);rs();
 sc.add(new THREE.HemisphereLight(0xcfe8ff,0x6a8a55,.9));const sun=new THREE.DirectionalLight(0xfff1d6,.8);sun.position.set(300,500,200);sc.add(sun);
@@ -53,6 +53,7 @@ function fixLCD(geo){const p=geo.attributes.position,bb=new THREE.Box3().setFrom
 const car=new THREE.Group();car.rotation.order='YXZ';sc.add(car);const fw=[],wh=[];let sw=null,ready=false,carDecals=null;
 (async()=>{
 const [tb,cb]=await Promise.all([inflate(TB),inflate(CB)]),tx=await Promise.all(TM.imgs.map(loadTex)),cx=await Promise.all(CM.imgs.map(loadTex));
+const lod=touchDisplay?await fetch('/race-car-lod.bin').then(r=>{if(!r.ok)throw Error('No mobile LOD');return r.arrayBuffer()}).then(b=>new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).catch(()=>null):null;
 const tg=new THREE.Group();tg.position.y=-Y0;sc.add(tg);
 // The source model contains giant reversed/hovering sponsor billboards.
 // Keep the circuit, kerbs and scenery, but omit branded sign meshes.
@@ -63,8 +64,8 @@ for(const g of TM.groups){
  if(raceSignMaterials.has(g.m))continue;
  tg.add(new THREE.Mesh(mkGeo(tb,g),mat(TM.mats[g.m],tx)));
 }
-for(const p of CM.parts){const g=new THREE.Group(),inn=new THREE.Group();g.position.set(p.o[0],p.o[1],p.o[2]);g.add(inn);
-for(const gr of p.groups){const m=CM.mats[gr.m],geo=mkGeo(cb,gr);let mt;if(m.n.indexOf('generics_lcd')==0){fixLCD(geo);mt=new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide})}else mt=mat(m,cx,1);const mesh=new THREE.Mesh(geo,mt);inn.add(mesh);
+for(const [pi,p] of CM.parts.entries()){const g=new THREE.Group(),inn=new THREE.Group();g.position.set(p.o[0],p.o[1],p.o[2]);g.userData.partName=p.name;g.add(inn);
+for(const [gi,gr] of p.groups.entries()){const m=CM.mats[gr.m],geo=mkGeo(cb,gr);let mt;if(m.n.indexOf('generics_lcd')==0){fixLCD(geo);mt=new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide})}else mt=mat(m,cx,1);const mesh=new THREE.Mesh(geo,mt);mesh.userData.lodKey=`${pi}:${gi}`;inn.add(mesh);
 if(p.name==='body'&&m.n==='mercedes_detail.007'){
  const mast=splitHaloMast(geo);
  if(mast){haloMast=new THREE.Mesh(mast,mt);inn.add(haloMast)}
@@ -76,6 +77,7 @@ if(p.name==='body'&&m.n==='mercedes_decals.005'){
 }
 if(p.name==='body'&&m.n==='mercedes_paint2.007')haloMesh=mesh;}
 car.add(g);if(p.name[0]=='w'){wh.push(inn);if(p.o[2]>0)fw.push(g)}if(p.name=='sw')sw=g}
+ai.useMercedes(car,sc,touchDisplay,lod);
 ready=true;applySettings();update(0);
 // Keep the hidden iframe's GL textures unallocated during the aerial and grid.
 // The host requests the first render while holding the last grid-video frame.
@@ -129,7 +131,7 @@ addEventListener('message',e=>{
  if(e.data?.type==='start-race')begin();
  if(e.data?.type==='prepare-race'&&ready){render(0);parent.postMessage({type:'race-rendered'},location.origin)}
  if(e.data?.type==='race-config'&&e.data.settings){
-   Object.assign(settings,e.data.settings);applySettings();syncSettingsUI();
+   Object.assign(settings,e.data.settings);timing.setPlayerName(settings.playerName);applySettings();syncSettingsUI();
  }
 });
 addEventListener('keydown',e=>{
@@ -171,6 +173,7 @@ const rate=str?4/(1+v/40):6;st+=Math.max(-rate*dt,Math.min(rate*dt,str-st));
 let a=tpv*(settings.weather===2?11.5:14)*(1-Math.pow(v/95,1.6))-bpv*(settings.weather===2?31:40)-.0003*v*v-(thr||brk?0:2);v=Math.max(0,v+a*dt);
 if(edge>2.5)v-=v*.9*dt;
 const my=Math.min(v/3.5*.3,26/Math.max(v,1))*(settings.weather===2?.74:1),yaw=Math.sign(st)*Math.pow(Math.abs(st),1.4)*my;h-=yaw*dt;v=Math.max(0,v-Math.abs(yaw)*v*.06*dt);
+const oldX=px,oldZ=pz;
 px+=Math.sin(h)*v*dt;pz+=Math.cos(h)*v*dt;lat=near(px,pz);
 edge=lat>0?lat-CL.hr[idx]:-lat-CL.hl[idx];
 const ab=Math.abs(lat),lim=lat>0?CL.wr[idx]:CL.wl[idx];
@@ -181,7 +184,7 @@ spin+=v*dt/.355;
 const g=Math.min(8,Math.floor(v/11.5)+1),rpm=Math.min(1,.45+(v-(g-1)*11.5)/11.5*.55),kmh=Math.round(v*3.6),gs=v<.5?'N':g;
 if(fr%5==0){$('spd').textContent=kmh+' km/h';$('gr').textContent='Gear '+gs;$('lp').textContent='Lap '+(lap||'–');$('cur').textContent='Time '+fmt(lapStart!==null?gt-lapStart:0);$('lst').textContent='Last '+(last?fmt(last):'–');$('bst').textContent='Best '+(best?fmt(best):'–')}
 fr++;if(ready&&fr%3==0)drawLCD(rpm,kmh,gs);
-if(run)ai.update(dt,true,px,pz);
+if(run){ai.update(dt,true,px,pz);const touch=ai.contact(px,pz,oldX,oldZ,v,dt);if(touch.collision){px=touch.x;pz=touch.z;v*=.42;shake=.8;thud(.55);lat=near(px,pz);py=gy()}}
 const playerMeters=(lapStart===null&&idx>N/2?-ai.length:Math.max(0,(lap||1)-1)*ai.length)+ai.distance[idx];
 timing.draw(playerMeters,gt);
 audioUpdate(dt,thr,brk,rpm,g,yaw);
@@ -262,6 +265,16 @@ $('pauseButton').addEventListener('click',togglePause);
 $('pauseResume').addEventListener('click',togglePause);
 $('pauseOpenSettings').addEventListener('click',()=>{$('pauseMain').hidden=true;$('pauseSettings').hidden=false;syncSettingsUI()});
 $('pauseBack').addEventListener('click',()=>{$('pauseSettings').hidden=true;$('pauseMain').hidden=false});
+$('pauseRestart').addEventListener('click',()=>{
+ clearInput();ai.reset();place(N-6);px-=R[idx][0]*1.8;pz-=R[idx][1]*1.8;py=gy();
+ gt=0;cd=0;litN=0;lap=0;lapStart=best=last=null;half=false;edge=0;spin=0;shake=0;chase=false;
+ state='count';pausedFrom=null;releaseAt=4.95+Math.random()*.85;
+ $('pauseMenu').hidden=true;$('pauseSettings').hidden=true;$('pauseMain').hidden=false;
+ $('lights').classList.remove('out');$('lights').style.display='flex';[...$('lights').children].forEach(l=>l.classList.remove('on'));
+ $('gridStatus').style.display='block';$('gridStatus').textContent='RACE START';$('flash').style.opacity=0;
+ timing.nextDraw=0;timing.lastRanks.clear();timing.draw(-30,0,true);
+ if(AC){AC.resume().catch(()=>{});mg.gain.setTargetAtTime(settings.volume,AC.currentTime,.05)}
+});
 $('pauseExit').addEventListener('click',()=>{clearInput();parent.postMessage({type:'race-exit'},location.origin)});
 $('pauseVolume').addEventListener('input',e=>{settings.volume=Number(e.target.value)/100;sendSettings()});
 $('pauseHalo').addEventListener('change',e=>{settings.halo=e.target.checked;sendSettings()});

@@ -53,6 +53,15 @@ const RaceAI=(()=>{
      bot.lane+=clamp(bot.targetLane-bot.lane,-1.8*dt,1.8*dt);
      bot.s+=Math.max(0,bot.speed)*dt;
     }
+    // Keep the Mercedes field from overlapping when two cars converge on the
+    // same lane. Sort by progress and cap the trailing car behind the leader.
+    const ordered=[...this.bots].sort((a,b)=>b.s-a.s);
+    for(let i=1;i<ordered.length;i++){
+     const front=ordered[i-1],rear=ordered[i];
+     if(front.s-rear.s<3.4&&Math.abs(front.lane-rear.lane)<1.5){
+      rear.s=Math.min(rear.s,front.s-3.4);rear.speed=Math.min(rear.speed,front.speed);
+     }
+    }
    }
    this.placeAll();
   }
@@ -66,7 +75,60 @@ const RaceAI=(()=>{
     part.mesh.instanceMatrix.needsUpdate=true;
    }
   }
+  // Use the player's decoded Mercedes meshes, not the old box prototype. Every
+  // source geometry/material is shared; one InstancedMesh draws each detail for
+  // all 13 opponents. Skip cockpit LCD, steering wheel and stray sponsor atlas.
+  useMercedes(car,scene,mobile,lod){
+   this.dispose(scene);this.parts=[];
+   const THREE=this.THREE, count=this.bots.length;
+   for(const group of car.children){
+    if(group.userData.partName==='sw')continue; // hidden cockpit steering wheel
+    const offset=new THREE.Matrix4().makeTranslation(group.position.x,group.position.y,group.position.z);
+    const inside=group.children[0];
+    if(!inside)continue;
+    for(const source of inside.children){
+     if(!source.isMesh||!source.visible||source.material.map?.image?.width===512&&source.material.map?.image?.height===300)continue;
+     if(source.material.transparent && source.material.depthWrite===false)continue; // decals near plane
+     // Keep full silhouette and wheel shapes on mobile; discard small accessory
+     // triangles only when necessary to stay within the mobile GPU budget.
+     if(mobile && source.geometry.index?.count<24)continue;
+     let geometry=source.geometry;
+     const detail=mobile&&lod&&RACE_LOD[source.userData.lodKey];
+     if(detail){
+      geometry=new THREE.BufferGeometry();
+      for(const [name,attribute] of Object.entries(source.geometry.attributes))geometry.setAttribute(name,attribute);
+      geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(lod,detail[0],detail[1]),1));
+     }
+     const mesh=new THREE.InstancedMesh(geometry,source.material,count);
+     mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+     scene.add(mesh);this.parts.push({mesh,transforms:[offset],shared:true,ownGeometry:geometry!==source.geometry});
+    }
+   }
+   this.placeAll();
+  }
+  // Resolve contact in the XZ plane after movement. Project onto the swept
+  // player segment as well as the current position so a fast car cannot tunnel.
+  contact(px,pz,oldX,oldZ,speed,dt){
+   let collision=false;
+   for(const bot of this.bots){
+    const pos=this.sample(bot.s,bot.lane);const dx=px-oldX,dz=pz-oldZ;
+    const t=clamp(((pos.x-oldX)*dx+(pos.z-oldZ)*dz)/(dx*dx+dz*dz||1),0,1);
+    const nearX=oldX+dx*t,nearZ=oldZ+dz*t;
+    const dist=Math.hypot(pos.x-nearX,pos.z-nearZ);
+    if(dist>2.6||Math.abs(pos.y-this.hl(pos.index,0)+this.Y0)>4)continue;
+    collision=true;
+    const nx=(nearX-pos.x)/(dist||1),nz=(nearZ-pos.z)/(dist||1);
+    // If directly overlapping, use a consistent lateral circuit normal.
+    const ax=dist>.05?nx:-Math.cos(pos.heading),az=dist>.05?nz:Math.sin(pos.heading);
+    px=pos.x+ax*2.65;pz=pos.z+az*2.65;
+    bot.s-=Math.min(2,Math.max(0,speed-bot.speed)*dt*.45);
+    bot.speed=Math.max(0,bot.speed-Math.max(0,speed-bot.speed)*.35);
+   }
+   if(collision)this.placeAll();
+   return {x:px,z:pz,collision};
+  }
+  reset(){this.bots.forEach(bot=>{bot.s=-Math.floor((bot.slot-1)/2)*5;bot.speed=0;bot.lane=bot.targetLane=bot.slot%2?-1.8:1.8;bot.pass=0});this.placeAll()}
   setDifficulty(value){if(DIFFICULTY[value])this.difficulty=value}
-  dispose(scene){for(const {mesh} of this.parts){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose()}}
+  dispose(scene){for(const {mesh,shared,ownGeometry} of this.parts){scene.remove(mesh);if(ownGeometry)mesh.geometry.dispose();if(!shared){mesh.geometry.dispose();mesh.material.dispose()}}}
  };
 })();

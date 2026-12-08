@@ -96,7 +96,8 @@ function makeScreen(src,items,masks,liveAt,base=0){
  return {v,tex,stage,items,liveAt,extras:new THREE.Group()};
 }
 
-const state={vol:.7,halo:true,weather:0,difficulty:'normal'};
+const state={vol:.7,halo:true,weather:0,difficulty:'normal',playerName:'YOU'};
+listen(root,'f6-profile',event=>{state.playerName=/^[A-Z0-9]{3}$/.test(event.detail)?event.detail:'YOU'});
 const difficultyControl=root.querySelector('#menuDifficulty');
 function setDifficulty(value){
  if(!['easy','normal','hard'].includes(value))return;
@@ -137,7 +138,7 @@ const dim=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMateria
 dim.renderOrder=10;dim.visible=false;dim.frustumCulled=false;scene.add(dim);
 const playItems=[
  {n:'single',x:12,y:308,w:574,h:468,r:8,t:4,pop:.012,hs:0,act(){startLoading();}},
- {n:'multi',x:598,y:308,w:510,h:468,r:8,t:4,pop:.012,hs:0,act(){}}];
+ {n:'multi',x:598,y:308,w:510,h:468,r:8,t:4,pop:.012,hs:0,act(){root.dispatchEvent(new Event('f6-multiplayer'))}}];
 const plays=makeScreen(VIDS.play,playItems,[],2.4,10);
 const rf=(w,h,r)=>{const s=new THREE.Shape();s.moveTo(-w/2+r,-h/2);s.lineTo(w/2-r,-h/2);s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);s.lineTo(w/2,h/2-r);s.quadraticCurveTo(w/2,h/2,w/2-r,h/2);s.lineTo(-w/2+r,h/2);s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);s.lineTo(-w/2,-h/2+r);s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);return new THREE.ShapeGeometry(s);};
 const pf=new THREE.Mesh(rf(VW,VH,22),bm(0xf6ecd9));pf.renderOrder=10.2;plays.stage.add(pf);
@@ -165,13 +166,13 @@ const ticks=W.map(i=>{const g=new THREE.Group();const [cx,cy]=[468,[462,569,675]
  at(g,cx,cy,6);g.k=9;ex.add(g);return g;});
 
 const scr={menu,settings:sett,play:plays,start:{v:menu.v,items:[],liveAt:0}};let cur='start';
-function go(to){cur=to;difficultyControl.hidden=to!=='settings';menu.stage.visible=to==='menu'||to==='play';sett.stage.visible=to==='settings';plays.stage.visible=to==='play';dim.visible=to==='play';popT=0;if(to==='play'){menu.items.forEach(b=>{b.h_=0;b.ring.material.opacity=0;if(b.clone)b.clone.visible=false;});plays.v.currentTime=0;plays.v.play().catch(()=>{});}else plays.v.pause();
+function go(to){cur=to;root.dispatchEvent(new CustomEvent('f6-screen',{detail:to}));difficultyControl.hidden=to!=='settings';menu.stage.visible=to==='menu'||to==='play';sett.stage.visible=to==='settings';plays.stage.visible=to==='play';dim.visible=to==='play';popT=0;if(to==='play'){menu.items.forEach(b=>{b.h_=0;b.ring.material.opacity=0;if(b.clone)b.clone.visible=false;});plays.v.currentTime=0;plays.v.play().catch(()=>{});}else plays.v.pause();
  if(to==='settings'){sett.v.currentTime=0;sett.v.play().catch(()=>{});}
  else{sett.v.pause();}
  backBtn.style.display=to!=='menu'?'block':'none';sel=-1;
- hint.textContent=to==='play'?'Hover a mode and click it. They do nothing yet. Esc or Back closes this.':to==='settings'?'Drag the slider, tick a weather option, toggle the halo. Esc goes back.':'Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.';}
+ hint.textContent=to==='play'?'Choose Single Player or Multiplayer. Esc or Back closes this.':to==='settings'?'Drag the slider, tick a weather option, toggle the halo. Esc goes back.':'Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.';}
 listen(backBtn,'click',()=>go('menu'));
-function begin(){if(cur!=='start')return;cur='menu';kbd=false;startG.visible=false;menu.stage.visible=true;[menu,sett,plays].forEach(s=>{s.v.muted=false;s.v.volume=state.vol;});menu.v.currentTime=0;menu.v.play().catch(()=>{});hint.textContent='Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.';hint.style.display='';}
+function begin(){if(cur!=='start')return;cur='menu';root.dispatchEvent(new CustomEvent('f6-screen',{detail:'menu'}));kbd=false;startG.visible=false;menu.stage.visible=true;[menu,sett,plays].forEach(s=>{s.v.muted=false;s.v.volume=state.vol;});menu.v.currentTime=0;menu.v.play().catch(()=>{});hint.textContent='Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.';hint.style.display='';}
 menu.stage.visible=false;hint.style.display='none';
 listen(menu.v,'ended',()=>{});
 
@@ -198,7 +199,8 @@ listen(cv,'pointerdown',e=>{mx=e.clientX;my=e.clientY;kbd=false;if(cur==='start'
 const endDrag=()=>{if(drag){drag=false;blip(700);}};
 listen(cv,'pointerup',endDrag);listen(cv,'pointercancel',endDrag);
 listen(cv,'pointerleave',()=>{if(!drag)mx=my=-1e4;});
-listen(window,'keydown',e=>{if(cur==='start'){if(!['Shift','Control','Alt','Meta','CapsLock'].includes(e.key)){begin();e.preventDefault();}return;}
+listen(window,'keydown',e=>{if(root.querySelector('.multiBackdrop')||document.activeElement?.closest?.('.titleProfile'))return;
+ if(cur==='start'){if(!['Shift','Control','Alt','Meta','CapsLock'].includes(e.key)){begin();e.preventDefault();}return;}
  if(sequence!=='idle')return;
  if(e.key==='r'||e.key==='R'){A().v.currentTime=0;A().v.play();return;}
  if(e.key==='Escape'&&cur!=='menu'){go('menu');return;}
@@ -240,7 +242,7 @@ listen(window,'message',event=>{
   if(event.origin!==location.origin||event.source!==raceFrame.contentWindow)return;
   if(event.data?.type==='race-ready'){
     raceReady=true;
-    raceFrame.contentWindow.postMessage({type:'race-config',settings:{weather:state.weather,halo:state.halo,volume:state.vol,difficulty:state.difficulty}},location.origin);
+    raceFrame.contentWindow.postMessage({type:'race-config',settings:{weather:state.weather,halo:state.halo,volume:state.vol,difficulty:state.difficulty,playerName:state.playerName}},location.origin);
     if(sequence==='raceStarting')raceFrame.contentWindow.postMessage({type:'prepare-race'},location.origin);
   }
   if(event.data?.type==='race-rendered'&&sequence==='raceStarting')revealRace();
