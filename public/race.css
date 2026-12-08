@@ -86,10 +86,10 @@ button{font:800 15px system-ui,sans-serif;cursor:pointer;touch-action:none}butto
   #info{right:6px;top:107px;padding:4px 7px;font-size:10px;line-height:1.25;border-left-width:3px}
   #spd{font-size:16px;line-height:1.2}
   #pauseButton{right:6px;top:208px;left:auto;width:44px;height:40px;min-width:44px;min-height:40px}
-  #touchControls .touchCluster:first-child{left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));gap:7px}
-  #touchControls .touchCluster:last-child{right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));gap:7px}
-  #touchControls [data-drive="a"],#touchControls [data-drive="d"],#touchControls [data-drive="s"],#touchControls [data-drive="w"]{width:clamp(52px,7vw,72px);height:clamp(52px,10dvh,64px);min-width:0;min-height:0;border-radius:10px;font-size:clamp(11px,1.8vw,16px)}
-  #touchControls [data-drive="a"],#touchControls [data-drive="d"]{font-size:21px}
+  #touchControls .touchCluster:first-child{left:calc(12px + env(safe-area-inset-left));bottom:calc(clamp(24px,8dvh,44px) + env(safe-area-inset-bottom));gap:10px}
+  #touchControls .touchCluster:last-child{right:calc(12px + env(safe-area-inset-right));bottom:calc(clamp(24px,8dvh,44px) + env(safe-area-inset-bottom));gap:10px}
+  #touchControls [data-drive="a"],#touchControls [data-drive="d"],#touchControls [data-drive="s"],#touchControls [data-drive="w"]{width:clamp(78px,11vw,106px);height:clamp(70px,19dvh,88px);min-width:0;min-height:0;border-radius:14px;font-size:clamp(15px,1.8vw,19px)}
+  #touchControls [data-drive="a"],#touchControls [data-drive="d"]{font-size:27px}
   #gridStatus{top:5%;font-size:clamp(14px,2.5vw,23px)}
   #lights{top:15%;padding:8px 12px}
   #flash{top:34%;font-size:clamp(18px,4vw,40px)}
@@ -97,4 +97,5 @@ button{font:800 15px system-ui,sans-serif;cursor:pointer;touch-action:none}butto
 @media (pointer:coarse) and (orientation:landscape) and (max-height:330px){
   #timingTower{--timing-row-height:10px}
   #info{top:89px}#mini{height:56px}#racePing:not([hidden]){top:63px}#pauseButton{top:180px}
+  #touchControls [data-drive]{width:clamp(66px,10vw,90px);height:clamp(58px,19dvh,72px)}
 }

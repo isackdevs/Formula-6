@@ -29,8 +29,8 @@ function element(id){
 const buttons=Array.from({length:3},(_,i)=>Object.assign(element(`weather${i}`),{dataset:{weather:String(i)}}));
 const difficultyButtons=['easy','normal','hard'].map((id,i)=>Object.assign(element(`difficulty${i}`),{dataset:{difficulty:id}}));
 const drives=['a','d','s','w'].map(k=>Object.assign(element(`drive${k}`),{dataset:{drive:k}}));
-const listeners={},messages=[],frames=[];
-const document={hidden:false,getElementById:element,addEventListener(){},
+const listeners={},docListeners={},messages=[],frames=[];
+const document={hidden:false,getElementById:element,addEventListener:(type,fn)=>{(docListeners[type]??=[]).push(fn)},
   createElement:tag=>Object.assign(element(`created${elements.size}`),{tagName:tag,width:200,height:130}),
   querySelectorAll:selector=>selector==='[data-weather]'?buttons:selector==='[data-difficulty]'?difficultyButtons:selector==='[data-drive]'?drives:[],
 };
@@ -58,6 +58,8 @@ assert.equal(vm.runInContext("timing.rows.get('YOU').row.children[5].textContent
 assert(fs.statSync('public/timing-tower.png').size>1000,'Tower uses cleaned, cropped user-supplied artwork');
 assert.match(fs.readFileSync('public/race.css','utf8'),/url\('\/timing-tower\.png'\)/,'Tower panel displays supplied image');
 assert.equal(vm.runInContext('ai.parts.every(part=>part.mesh.isInstancedMesh)',context),true,'NPCs share efficient instanced car geometry');
+const samplesPerPlacement=vm.runInContext(`(()=>{const original=ai.sample;let count=0;ai.sample=function(...args){count++;return original.apply(this,args)};ai.placeAll();ai.sample=original;return count})()`,context);
+assert.equal(samplesPerPlacement,13,'Mobile NPC placement samples each bot once per frame, not once per Mercedes mesh');
 assert(vm.runInContext('ai.parts.length',context)>20,'NPCs reuse the actual multi-part Mercedes source model');
 assert.equal(vm.runInContext('ai.parts[0].mesh.geometry === car.children[0].children[0].children[0].geometry',context),true,'NPC geometry must be shared with the player car');
 assert(vm.runInContext("ai.parts.some(part=>part.mesh.material === car.children[0].children[0].children.find(mesh=>mesh.userData.materialName==='mercedes_carbon3.007').material)",context),'Mercedes NPCs must include carbon body panels, not just detached wheels');
@@ -129,6 +131,28 @@ touchLeft.dispatch('pointerup',{pointerId:6});
 assert.equal(vm.runInContext('touchK.w',context),1,'Releasing steering must not release the throttle');
 touchThrottle.dispatch('pointerup',{pointerId:5});
 assert.equal(vm.runInContext('touchK.w',context),0,'Mobile throttle must release');
+const touchEvent=(kind,changedTouches)=>{let prevented=false;
+ for(const handler of docListeners[kind]||[])handler({changedTouches,preventDefault(){prevented=true}});
+ return prevented;
+};
+const gas={identifier:18,target:touchThrottle},left={identifier:19,target:touchLeft};
+assert(touchEvent('touchstart',[gas,left]),'Two-finger touchstart prevents a browser gesture');
+assert.equal(vm.runInContext('touchK.w&&touchK.a',context),1,'Two independent thumbs keep gas and left active together');
+const beforeTouchSpeed=vm.runInContext('v',context),beforeTouchHeading=vm.runInContext('h',context);
+step(12);
+assert(vm.runInContext('v',context)>beforeTouchSpeed,'Throttle responds while steering is held');
+assert.notEqual(vm.runInContext('h',context),beforeTouchHeading,'Left steering responds while throttle is held');
+touchEvent('touchend',[left]);
+assert.equal(vm.runInContext('touchK.w',context),1,'Releasing left finger keeps gas held');
+touchEvent('touchcancel',[gas]);
+assert.equal(vm.runInContext('touchK.w||touchK.a',context),0,'Cancelled touches release both controls cleanly');
+let slowTime=time;const beforeSlow=vm.runInContext('gt',context);
+for(let i=0;i<8;i++){slowTime+=100;const next=frames.shift();assert(next,'Slow frame RAF missing');next(slowTime)}
+time=slowTime;
+assert(vm.runInContext('gt',context)-beforeSlow>.72,'10fps frames must advance physics close to wall time instead of half speed');
+const beforeFive=vm.runInContext('gt',context);
+for(let i=0;i<3;i++){time+=200;const next=frames.shift();assert(next,'Five-fps frame RAF missing');next(time)}
+assert(vm.runInContext('gt',context)-beforeFive>.55,'5fps frames must not artificially halve racing and touch input');
 element('pauseButton').dispatch('click');
 const pausedSpeed=vm.runInContext('v',context);step(30);
 assert.equal(vm.runInContext('v',context),pausedSpeed,'Pause must freeze physics');
@@ -178,4 +202,10 @@ assert.equal(vm.runInContext('peers[0].slot',context),14,'The guest occupies the
 message({type:'race-config',settings:{playerName:'VER',multiplayer:{self:'second',host:'first',npcs:false,laps:8,startAt:Date.now()+25000,players:[{id:'first',name:'Lewis Hamilton'},{id:'second',name:'Max Verstappen'}]}}});
 assert.equal(vm.runInContext('peers[0].slot',context),13,'A joining racer must not render the host in their own grid slot');
 
-console.log('Race smoke passed: model load, weather/halo, start lights, throttle, pause/resume and exit.');
+const raceCss=fs.readFileSync('public/race.css','utf8');
+assert.match(raceCss,/bottom:calc\(clamp\(24px,8dvh,44px\) \+ env\(safe-area-inset-bottom\)\)/,'Landscape pedals sit above the screen bottom');
+assert.match(raceCss,/width:clamp\(78px,11vw,106px\);height:clamp\(70px,19dvh,88px\)/,'Mobile controls use thumb-sized targets');
+const raceJs=fs.readFileSync('public/race.js','utf8');
+assert.match(raceJs,/new V3\(0,\.84\+sh\*\.3,\.1\)/,'Mobile cockpit restores the desktop steering-wheel POV');
+assert.match(raceJs,/for\(let i=0;i<steps;i\+\+\)update\(dt\)/,'Slow frames use stable substeps');
+console.log('Race smoke passed: model load, 13-sample NPC placement, two-thumb touch, low-FPS physics, cockpit POV and pause/exit.');

@@ -86,11 +86,19 @@ const RaceAI=(()=>{
    this.placeAll();
   }
   placeAll(){
+   // One circuit sample and root transform per car, not per *mesh* per car.
+   // The Mercedes has dozens of shared parts: the old loop repeated hundreds
+   // of binary track searches every frame and delayed touch handling on phones.
+   for(const bot of this.bots){
+    const point=this.sample(bot.s,bot.lane);bot.position=point;
+    this.root.position.set(point.x,point.y,point.z);this.root.rotation.set(0,point.heading,0);this.root.updateMatrix();
+    if(!bot.transform)bot.transform=new this.THREE.Matrix4();
+    bot.transform.copy(this.root.matrix);
+   }
    for(const part of this.parts){
     for(let i=0;i<this.bots.length;i++){
-     const bot=this.bots[i],point=this.sample(bot.s,bot.lane);bot.position=point;
-     this.root.position.set(point.x,point.y,point.z);this.root.rotation.set(0,point.heading,0);this.root.updateMatrix();
-     part.transforms.forEach((offset,j)=>{this.tmp.multiplyMatrices(this.root.matrix,offset);part.mesh.setMatrixAt(i*part.transforms.length+j,this.tmp)});
+     const transform=this.bots[i].transform;
+     part.transforms.forEach((offset,j)=>{this.tmp.multiplyMatrices(transform,offset);part.mesh.setMatrixAt(i*part.transforms.length+j,this.tmp)});
     }
     part.mesh.instanceMatrix.needsUpdate=true;
    }
