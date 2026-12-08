@@ -20,7 +20,7 @@ npm run preview
 
 ## Android WebView APK
 
-The `android/` Gradle project is a **thin online WebView** that opens the live website at `https://formula-6.pages.dev/`. Game, videos, and circuit assets are fetched from the website, not bundled into the APK; the APK needs internet access. Website deployments update both browser and APK users without shipping another APK. Each app launch requests fresh page HTML; the website itself checks `/version.json` and displays a Refresh button for an old open session. External navigation is blocked. Long-press menus, vibration feedback, and text-selection handles are disabled in the app; desktop/mobile web styles also suppress long-press selection.
+The `android/` Gradle project is a **thin online WebView** that opens the live website at `https://formula-6.pages.dev/`. It launches in sensor landscape and uses an F6-over-race-car launcher icon. Game, videos, and circuit assets are fetched from the website, not bundled into the APK; the APK needs internet access. Website deployments update both browser and APK users without shipping another APK. Each app launch requests fresh page HTML; the website itself checks `/version.json` and displays a Refresh button for an old open session. External navigation is blocked. Long-press menus, vibration feedback, and text-selection handles are disabled in the app; desktop/mobile web styles also suppress long-press selection.
 
 With JDK 17, Android SDK Platform 35 and build-tools 35.0.0, and Gradle 8.9:
 

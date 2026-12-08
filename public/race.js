@@ -1,10 +1,13 @@
 // Race rendering and WASD/Space driving adapted from the supplied HTML; pit features removed.
 const $=id=>document.getElementById(id),V3=THREE.Vector3,N=CL.n,Y0=CL.y[0];
-const ren=new THREE.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance'});ren.outputEncoding=THREE.sRGBEncoding;let rsc=.85;const BASE=Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1:1.25);
+const ren=new THREE.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance'});ren.outputEncoding=THREE.sRGBEncoding;
+const touchDisplay=matchMedia('(pointer:coarse)').matches;
+const BASE=Math.min(devicePixelRatio,touchDisplay?1.2:1.25);
+let rsc=touchDisplay?.95:1;const minScale=touchDisplay?.85:.8;
 const sc=new THREE.Scene();sc.fog=new THREE.Fog(0xcfe6f2,500,4500);
 const cam=new THREE.PerspectiveCamera(72,1,.3,5200);
 const settings={weather:0,halo:true,volume:.7};
-let haloMesh=null,pausedFrom=null;
+let haloMesh=null,haloMast=null,pausedFrom=null;
 function rs(){ren.setPixelRatio(BASE*rsc);ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rs);rs();
 sc.add(new THREE.HemisphereLight(0xcfe8ff,0x6a8a55,.9));const sun=new THREE.DirectionalLight(0xfff1d6,.8);sun.position.set(300,500,200);sc.add(sun);
 const pts=CL.x.map((x,i)=>({x,z:CL.z[i]})),T=pts.map((p,i)=>{const a=pts[(i+1)%N],b=pts[(i-1+N)%N],dx=a.x-b.x,dz=a.z-b.z,l=Math.hypot(dx,dz);return[dx/l,dz/l]}),R=T.map(t=>[-t[1],t[0]]),ht=i=>Math.atan2(T[i][0],T[i][1]);
@@ -25,6 +28,22 @@ const loadTex=uri=>new Promise(r=>{const t=new THREE.Texture(),im=new Image();t.
 function mkGeo(ab,g){const P=new Int16Array(ab,g.o[0],g.n*3),U=new Int16Array(ab,g.o[1],g.n*2),I=g.i32?new Uint32Array(ab,g.o[2],g.t*3):new Uint16Array(ab,g.o[2],g.t*3),p=new Float32Array(g.n*3),u=new Float32Array(g.n*2);
 for(let i=0;i<g.n;i++){for(let k=0;k<3;k++)p[i*3+k]=g.pm[k]+(P[i*3+k]+32768)*g.ps[k];for(let k=0;k<2;k++)u[i*2+k]=g.um[k]+(U[i*2+k]+32768)*g.us[k]}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p,3));geo.setAttribute('uv',new THREE.BufferAttribute(u,2));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeVertexNormals();return geo}
+// Split the thin centre mast from the detail material. It otherwise remains
+// visible after the main halo material is switched off (seen above the nose).
+function splitHaloMast(geo){
+ const uv=geo.attributes.position,normal=geo.attributes.normal,tex=geo.attributes.uv,index=geo.index.array;
+ const body=[],mast=[];
+ for(let i=0;i<index.length;i+=3){
+  const ids=[index[i],index[i+1],index[i+2]];
+  const isMast=ids.every(j=>Math.abs(uv.getX(j))<.045&&uv.getZ(j)>1.30&&uv.getZ(j)<1.75&&uv.getY(j)>.60&&uv.getY(j)<.95);
+  (isMast?mast:body).push(...ids);
+ }
+ if(!mast.length)return null;
+ const accessory=new THREE.BufferGeometry();
+ accessory.setAttribute('position',uv);accessory.setAttribute('normal',normal);accessory.setAttribute('uv',tex);
+ accessory.setIndex(mast);geo.setIndex(body);
+ return accessory;
+}
 function mat(m,tx,car){const o={color:new THREE.Color(m.c[0],m.c[1],m.c[2]),side:THREE.DoubleSide};if(m.i>=0)o.map=tx[m.i];
 if(m.a){if(car){o.transparent=true;o.depthWrite=false;o.polygonOffset=true;o.polygonOffsetFactor=o.polygonOffsetUnits=-2}else o.alphaTest=.5}return new THREE.MeshLambertMaterial(o)}
 /* live steering-wheel screen */
@@ -45,6 +64,10 @@ for(const g of TM.groups){
 }
 for(const p of CM.parts){const g=new THREE.Group(),inn=new THREE.Group();g.position.set(p.o[0],p.o[1],p.o[2]);g.add(inn);
 for(const gr of p.groups){const m=CM.mats[gr.m],geo=mkGeo(cb,gr);let mt;if(m.n.indexOf('generics_lcd')==0){fixLCD(geo);mt=new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide})}else mt=mat(m,cx,1);const mesh=new THREE.Mesh(geo,mt);inn.add(mesh);
+if(p.name==='body'&&m.n==='mercedes_detail.007'){
+ const mast=splitHaloMast(geo);
+ if(mast){haloMast=new THREE.Mesh(mast,mt);inn.add(haloMast)}
+}
 if(p.name==='body'&&m.n==='mercedes_decals.005'){
  // This atlas crosses the cockpit near-plane: in first person its sponsorship
  // projects across the grandstand as giant, mirrored floating text.
@@ -52,7 +75,9 @@ if(p.name==='body'&&m.n==='mercedes_decals.005'){
 }
 if(p.name==='body'&&m.n==='mercedes_paint2.007')haloMesh=mesh;}
 car.add(g);if(p.name[0]=='w'){wh.push(inn);if(p.o[2]>0)fw.push(g)}if(p.name=='sw')sw=g}
-ready=true;applySettings();update(0);render(0);
+ready=true;applySettings();update(0);
+// Keep the hidden iframe's GL textures unallocated during the aerial and grid.
+// The host requests the first render while holding the last grid-video frame.
 parent.postMessage({type:'race-ready'},location.origin)})();
 /* minimap */
 const mm=$('mini').getContext('2d'),bx=[Math.min(...CL.x),Math.max(...CL.x),Math.min(...CL.z),Math.max(...CL.z)];
@@ -101,9 +126,9 @@ function begin(){
 addEventListener('message',e=>{
  if(e.origin!==location.origin)return;
  if(e.data?.type==='start-race')begin();
+ if(e.data?.type==='prepare-race'&&ready){render(0);parent.postMessage({type:'race-rendered'},location.origin)}
  if(e.data?.type==='race-config'&&e.data.settings){
    Object.assign(settings,e.data.settings);applySettings();syncSettingsUI();
-   if(state==='waiting')render(0);
  }
 });
 addEventListener('keydown',e=>{
@@ -183,6 +208,7 @@ function applySettings(){
  gr.material.color.setHex([0xffffff,0xb7c2b5,0x89998d][condition]);
  rain.visible=condition===2;
  if(haloMesh)haloMesh.visible=!!settings.halo;
+ if(haloMast)haloMast.visible=!!settings.halo;
  if(mg&&AC)mg.gain.setTargetAtTime(state==='paused'?0:settings.volume,AC.currentTime,.05);
 }
 function updateRain(dt){
@@ -251,5 +277,17 @@ document.querySelectorAll('[data-drive]').forEach(button=>{
 $('touchCamera').addEventListener('click',()=>{if(state==='run'||state==='count')chase=!chase});
 syncSettingsUI();
 
-let pt=performance.now();let acc=0,cn=0;(function loop(n){requestAnimationFrame(loop);const rd=(n-pt)/1000,dt=Math.min(rd,.05);pt=n;if(document.hidden||state==='paused'||state==='waiting')return;acc+=rd;if(++cn==40){const av=acc/cn;acc=0;cn=0;if(av>.026&&rsc>.5){rsc=Math.max(.5,rsc-.08);rs()}else if(av<.0175&&rsc<1){rsc=Math.min(1,rsc+.04);rs()}}update(dt);updateRain(dt);render(dt)})(pt);
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){hiddenAt=Date.now();clearInput()}
+ else if(hiddenAt){
+  const elapsed=Math.max(0,(Date.now()-hiddenAt)/1000);hiddenAt=0;
+  // Background WebGL frames are browser-throttled. Keep elapsed race time and
+  // the start-light countdown current without steering an unattended car.
+  if(state==='run')gt+=elapsed;
+  if(state==='count')cd+=elapsed;
+  pt=performance.now();
+ }
+});
+let pt=performance.now();let acc=0,cn=0;(function loop(n){requestAnimationFrame(loop);const rd=(n-pt)/1000,dt=Math.min(rd,.05);pt=n;if(document.hidden||state==='paused'||state==='waiting')return;acc+=rd;if(++cn==40){const av=acc/cn;acc=0;cn=0;if(av>.03&&rsc>minScale){rsc=Math.max(minScale,rsc-.04);rs()}else if(av<.0175&&rsc<1){rsc=Math.min(1,rsc+.025);rs()}}update(dt);updateRain(dt);render(dt)})(pt);
 document.addEventListener('contextmenu',e=>e.preventDefault());
