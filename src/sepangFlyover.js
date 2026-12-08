@@ -47,7 +47,9 @@ export async function loadSepangFlyover(){
   const center=bounds.getCenter(new THREE.Vector3());
   const size=bounds.getSize(new THREE.Vector3());
   const radius=Math.max(size.x,size.z);
-  const camera=new THREE.PerspectiveCamera(46,1,1,Math.max(12000,radius*12));
+  // Frame the circuit itself, not the exported terrain tile and empty surroundings.
+  // The tighter field of view intentionally lets the outer map edges crop away.
+  const camera=new THREE.PerspectiveCamera(28,1,1,Math.max(12000,radius*12));
   const views=[
     new THREE.Vector3(-0.75,0.7,1.25),
     new THREE.Vector3(1.15,0.62,0.55),
@@ -70,7 +72,7 @@ export async function loadSepangFlyover(){
       const smooth=blend*blend*(3-2*blend);
       direction.copy(from).lerp(to,smooth).normalize();
       const portrait=Math.max(1,1.3/camera.aspect);
-      const distance=radius*.94*portrait*(1-.05*within);
+      const distance=radius*.72*portrait*(1-.04*within);
       camera.position.copy(center).addScaledVector(direction,distance);
       camera.lookAt(center);
     },
