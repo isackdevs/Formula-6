@@ -10,6 +10,10 @@ assert.match(grants,/grant select on table public\.racer_friends to authenticate
 assert.match(jsx,/<button className="multiClose" type="button" onClick=\{\(\)=>\{setOpen\(false\);setEditing\(false\);setAdd\(false\)\}\}/);
 assert.doesNotMatch(jsx,/(open\|\|menu&&user&&!profile)|disabled=\{!!user&&!profile\}/);
 assert.match(jsx,/sessionStorage\.getItem\(promptKey\)/);
-assert.match(css,/\.multiBackdrop\{[^}]*background:rgba\(3,7,12,\.18\)/);
-assert.match(css,/\.multiArtwork\{[^}]*mix-blend-mode:multiply;opacity:\.83/);
-console.log('Multiplayer permissions, dismissible popup and translucent yellow styling passed.');
+assert.match(css,/\.multiPanel\{[^}]*background:#6b7f5a/);
+assert.match(css,/\.multiSurface\{[^}]*background:#f6ecd9/);
+assert.match(css,/\.multiArtwork\{[^}]*mix-blend-mode:multiply\}/);
+assert.match(css,/\.profileForm\{[^}]*width:100%/);
+assert.doesNotMatch(jsx,/Leaderboard abbreviation \(3\)/);
+assert.match(jsx,/abbreviation=timingCode\(name\)/);
+console.log('Multiplayer permissions, dismissible cream card and automatic timing code passed.');

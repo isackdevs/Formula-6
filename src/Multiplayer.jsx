@@ -8,7 +8,9 @@ import './multiplayer.css';
 // Publishable keys are intentionally public; never place a secret/service-role key here.
 const url='https://cbbcrajyxgnwtmsyoswy.supabase.co';
 const client=createClient(url,'sb_publishable_FPm6IJZPOMDS-OJsGtMR1g_DzN9J8xc');
-const blank={display_name:'',username:'',abbreviation:'',racing_number:''};
+const blank={display_name:'',username:'',racing_number:''};
+// Timing always uses three characters; never ask players to enter a separate code.
+export const timingCode=name=>(name.toUpperCase().replace(/[^A-Z0-9]/g,'')+'XXX').slice(0,3);
 export default function Multiplayer({root}){
  const [open,setOpen]=useState(false),[menu,setMenu]=useState(false),[user,setUser]=useState(null),[profile,setProfile]=useState(null),[friends,setFriends]=useState([]),[editing,setEditing]=useState(false),[form,setForm]=useState(blank),[picture,setPicture]=useState(null),[add,setAdd]=useState(false),[friendName,setFriendName]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  useEffect(()=>{
@@ -32,8 +34,8 @@ export default function Multiplayer({root}){
  useEffect(()=>{root.current?.dispatchEvent(new CustomEvent('f6-profile',{detail:profile?.abbreviation||'YOU'}))},[profile,root]);
  const signIn=async()=>{setBusy(true);const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error){setMessage(error.message);setBusy(false)}};
  const save=async e=>{e.preventDefault();if(!user)return;setBusy(true);setMessage('');try{
-  const name=form.display_name.trim(),username=form.username.trim().toLowerCase(),abbreviation=form.abbreviation.trim().toUpperCase(),number=Number(form.racing_number);
-  if(name.length<1||name.length>10||!(/^[a-z0-9_]{3,20}$/.test(username))||!(/^[A-Z0-9]{3}$/.test(abbreviation))||!Number.isInteger(number)||number<1||number>99)throw Error('Check name (1–10), username (3–20), abbreviation (3), and racing number (1–99).');
+  const name=form.display_name.trim(),username=form.username.trim().toLowerCase(),abbreviation=timingCode(name),number=Number(form.racing_number);
+  if(name.length<1||name.length>10||!(/^[a-z0-9_]{3,20}$/.test(username))||!Number.isInteger(number)||number<1||number>99)throw Error('Check display name (1–10), friend username (3–20), and racing number (1–99).');
   let avatar_url=profile?.avatar_url||null;
   if(picture){if(picture.size>2097152||!['image/jpeg','image/png','image/webp'].includes(picture.type))throw Error('Choose a JPG, PNG or WebP image under 2 MB.');
    const ext=picture.type.split('/')[1].replace('jpeg','jpg');const path=`${user.id}/avatar.${ext}`;
@@ -54,7 +56,6 @@ export default function Multiplayer({root}){
   <label>Profile picture <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setPicture(e.target.files?.[0]||null)} /></label>
   <label>Display name (max 10) <input required maxLength="10" value={form.display_name||''} onChange={e=>setForm({...form,display_name:e.target.value})} /></label>
   <label>Friend username <input required minLength="3" maxLength="20" pattern="[a-zA-Z0-9_]{3,20}" value={form.username||''} onChange={e=>setForm({...form,username:e.target.value})} /></label>
-  <label>Leaderboard abbreviation (3) <input required minLength="3" maxLength="3" pattern="[a-zA-Z0-9]{3}" value={form.abbreviation||''} onChange={e=>setForm({...form,abbreviation:e.target.value.toUpperCase()})} /></label>
   <label>Racing number (1–99) <input required type="number" min="1" max="99" value={form.racing_number??''} onChange={e=>setForm({...form,racing_number:e.target.value})} /></label>
   <div className="profileActions"><button disabled={busy} type="submit">SAVE PROFILE</button>{profile&&<button type="button" onClick={()=>setEditing(false)}>CANCEL</button>}</div>
  </form>;
@@ -62,7 +63,7 @@ export default function Multiplayer({root}){
   {menu&&user&&<div className="titleProfile"><span>{profile?`@${profile.username} · #${profile.racing_number}`:'PROFILE SETUP AVAILABLE'}</span><button onClick={()=>{setOpen(true);setEditing(true)}}>{profile?'EDIT PROFILE':'SET UP PROFILE'}</button><button onClick={logout}>LOG OUT</button></div>}
   {open&&<div className="multiBackdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget){setOpen(false);setEditing(false);setAdd(false)}}}>
    <section className="multiPanel" role="dialog" aria-modal="true" aria-label="Multiplayer">
-    <button className="multiClose" type="button" onClick={()=>{setOpen(false);setEditing(false);setAdd(false)}} aria-label="Close multiplayer">×</button>
+    <div className="multiSurface">
     {editing&&user?<div className="multiOverlay">{profileForm}</div>:<>
      <img className="multiArtwork" src={!user?signedOut:friends.length?withFriends:noFriends} alt="" />
      {!user?<><button className="imageHit signLeft" onClick={signIn} disabled={busy} aria-label="Sign in with Google for multiplayer"/><button className="imageHit signRight" onClick={signIn} disabled={busy} aria-label="Sign in with Google for friends"/></>:<>
@@ -74,6 +75,8 @@ export default function Multiplayer({root}){
     </>}
     {add&&<form className="friendPrompt" onSubmit={addFriend}><label htmlFor="friendUsername">ADD FRIEND BY USERNAME</label><input id="friendUsername" autoFocus required value={friendName} onChange={e=>setFriendName(e.target.value)} placeholder="@username"/><button disabled={busy}>ADD</button><button type="button" onClick={()=>setAdd(false)}>CANCEL</button></form>}
     {message&&<div className="multiMessage" role="status">{message}</div>}
+    </div>
+    <button className="multiClose" type="button" onClick={()=>{setOpen(false);setEditing(false);setAdd(false)}} aria-label="Close multiplayer">×</button>
    </section>
   </div>}
  </>;
