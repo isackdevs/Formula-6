@@ -5,7 +5,7 @@ import {createLobbyServer} from '../server/lobby.mjs';
 const http=createServer((_,res)=>{res.end('ok')});
 const ids={a:'00000000-0000-4000-8000-000000000001',b:'00000000-0000-4000-8000-000000000002'};
 const {rooms,wss}=createLobbyServer(http,{
- authenticate:async token=>ids[token]?{id:ids[token],name:token.toUpperCase(),number:7,friends:Object.values(ids).filter(id=>id!==ids[token])}:null,
+ authenticate:async token=>ids[token]?{id:ids[token],name:token.toUpperCase(),username:'racer'+token,number:7,friends:Object.values(ids).filter(id=>id!==ids[token])}:null,
  friendship:async (_token,id,friend)=>id===ids.a&&friend===ids.b,
  origins:['https://formula-6.pages.dev']
 });
@@ -25,16 +25,14 @@ try{
  emit(a,{type:'options',laps:8,npcs:false});assert.equal((await message(a,'lobby')).laps,8);
  emit(a,{type:'invite',friend:ids.b});assert.equal((await message(b,'invite')).code,lobby.code);
  emit(a,{type:'start'});const start=await message(a,'race_start');
- assert.equal(start.players.length,2);assert.equal(start.laps,8);assert.equal(start.npcs,false);assert.equal(start.startAt,null);
+ assert.equal(start.players.length,2);assert.equal(start.laps,8);assert.equal(start.npcs,false);
+ assert.equal(start.players[0].username,'racera');assert.equal(start.players[1].username,'racerb');
+ assert(start.startAt>Date.now()+60000,'The start time is fixed before either cinematic plays');
  assert.equal(rooms.get(lobby.code).phase,'race');
+ emit(a,{type:'race_ready'}); // Old clients cannot gate a new race.
+ assert.equal(rooms.get(lobby.code).startAt,start.startAt);
  emit(a,{type:'state',position:{x:100,y:2,z:30,h:0,speed:20}});
- assert.equal(rooms.get(lobby.code).startAt,null,'No network race runs before both presentations finish');
- emit(a,{type:'race_ready'});
- assert.equal(rooms.get(lobby.code).startAt,null,'First racer waits at the final grid frame');
- const aGo=message(a,'race_go'),bGo=message(b,'race_go');
- emit(b,{type:'race_ready'});
- const go=await aGo;assert(go.startAt>Date.now()+9000);
- assert.equal((await bGo).startAt,go.startAt);
+ assert.equal(rooms.get(lobby.code).startAt,start.startAt,'The other client cannot delay the race');
  rooms.get(lobby.code).startAt=Date.now()-8000;
  emit(a,{type:'state',position:{x:100,y:2,z:30,h:0,speed:20,meters:40,lap:1}});
  const snap=await message(b,'snapshot');assert(snap.players.some(p=>p.id===ids.a));

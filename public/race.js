@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),V3=THREE.Vector3,N=CL.n,Y0=CL.y[0];
 const ren=new THREE.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance'});ren.outputEncoding=THREE.sRGBEncoding;
 const touchDisplay=matchMedia('(pointer:coarse)').matches;
 const BASE=Math.min(devicePixelRatio,touchDisplay?1.05:1.25);
-let rsc=touchDisplay?.95:1;const minScale=touchDisplay?.72:.8;
+let rsc=touchDisplay?.95:1;const minScale=touchDisplay?.65:.8;
 const sc=new THREE.Scene();sc.fog=new THREE.Fog(0xcfe6f2,500,4500);
 const cam=new THREE.PerspectiveCamera(72,1,.3,5200);
 const settings={weather:0,halo:true,volume:.7,difficulty:'normal',playerName:'YOU'};
@@ -15,7 +15,7 @@ const pts=CL.x.map((x,i)=>({x,z:CL.z[i]})),T=pts.map((p,i)=>{const a=pts[(i+1)%N
 const CX=-19,CZ=-19,GY=78-Y0;
 const GH=new Int16Array(Uint8Array.from(atob(CL.g),c=>c.charCodeAt(0)).buffer);
 function hl(i,l){const f=Math.max(0,Math.min(69.999,(l+70)/2)),b=f|0,u=f-b;return 80+(GH[i*71+b]*(1-u)+GH[i*71+b+1]*u)/100}
-const ai=new RaceAI(THREE,sc,CL,hl,Y0);
+const ai=new RaceAI(THREE,sc,CL,hl,Y0),npcRoster=ai.bots.slice();
 /* sky, ground, hills, clouds */
 const sky=(()=>{const g=new THREE.SphereGeometry(4500,16,12),cl=[],a=new THREE.Color(0xcfe6f2),b=new THREE.Color(0x3d8fd6),p=g.attributes.position;
 for(let i=0;i<p.count;i++){const t=Math.pow(Math.max(0,p.getY(i)/4500),.6),c=a.clone().lerp(b,t);cl.push(c.r,c.g,c.b)}
@@ -127,17 +127,26 @@ function flash(t){const e=$('flash');e.textContent=t;e.style.opacity=1;clearTime
 function configureMultiplayer(config){
  if(!config||!Array.isArray(config.players)||config.players.length<2)return;
  multiplayerConfig=config;
- const slots=[13,14,11,12,9,10,7,8,5,6,3,4,1,2];
- const occupied=new Set(slots.slice(0,config.players.length));
- ai.bots= config.npcs?ai.bots.filter(bot=>!occupied.has(bot.slot)):[];
- ai.parts.forEach(part=>part.mesh.count=ai.bots.length);
+ const slots=Array.from({length:14},(_,i)=>i+1);
+ ai.bots=config.npcs?npcRoster.slice(0,14-config.players.length).map((bot,i)=>{
+  const slot=config.players.length+i+1,lane=slot%2?-1.8:1.8;
+  return Object.assign(bot,{slot,s:30-Math.floor((slot-1)/2)*10,lane,targetLane:lane});
+ }):[];
+ ai.parts.forEach(part=>part.mesh.count=ai.bots.length);ai.placeAll();
  const own=Math.max(0,config.players.findIndex(player=>player.id===config.self));
  const slot=slots[own],row=Math.floor((slot-1)/2);
  place((N-6+(6-row)*2)%N);px+=R[idx][0]*(slot%2?-1.8:1.8);pz+=R[idx][1]*(slot%2?-1.8:1.8);py=gy();
  for(const part of remoteMeshes){sc.remove(part.mesh);part.mesh.dispose?.()}
  remoteMeshes=[];
  peers=config.players.map((player,i)=>({...player,slot:slots[i]})).filter(player=>player.id!==config.self).map(player=>({id:player.id,label:(player.name.toUpperCase().match(/[A-Z0-9]+/g)||['RACER']).at(-1).padEnd(3,'X').slice(0,3),slot:player.slot,s:-30,speed:0,x:null,y:0,z:0,h:0,last:0}));
- for(const group of car.children){if(group.userData.partName==='sw')continue;
+ if(touchDisplay&&peers.length){
+  const pieces=[
+   [new THREE.BoxGeometry(1.24,.3,2.75),new THREE.MeshLambertMaterial({color:0xb1bdc2}),new THREE.Matrix4().makeTranslation(0,.46,0)],
+   [new THREE.BoxGeometry(1.68,.09,.34),new THREE.MeshLambertMaterial({color:0x00b9af}),new THREE.Matrix4().makeTranslation(0,.65,-1.3)],
+   [new THREE.BoxGeometry(.62,.34,.9),new THREE.MeshLambertMaterial({color:0x151a1e}),new THREE.Matrix4().makeTranslation(0,.72,-.2)]
+  ];
+  for(const [geometry,material,offset] of pieces){const mesh=new THREE.InstancedMesh(geometry,material,peers.length);mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);sc.add(mesh);remoteMeshes.push({mesh,offset})}
+ }else for(const group of car.children){if(group.userData.partName==='sw')continue;
   const offset=new THREE.Matrix4().makeTranslation(group.position.x,group.position.y,group.position.z);
   for(const source of group.children[0].children){
    if(!source.isMesh||!source.visible||source.userData.materialName==='mercedes_decals.005'||source.userData.materialName?.startsWith('generics_lcd'))continue;
@@ -185,7 +194,6 @@ function begin(){
 addEventListener('message',e=>{
  if(e.origin!==location.origin)return;
  if(e.data?.type==='start-race')begin();
- if(e.data?.type==='race-start-time'&&multiplayerConfig&&Number.isFinite(e.data.startAt))multiplayerConfig.startAt=e.data.startAt;
  if(e.data?.type==='prepare-race'&&ready){render(0);parent.postMessage({type:'race-rendered'},location.origin)}
  if(e.data?.type==='race-finished'&&multiplayerConfig){
   state='paused';clearInput();$('pauseMenu').hidden=false;$('pauseSettings').hidden=true;$('pauseMain').hidden=false;
@@ -425,7 +433,7 @@ document.addEventListener('visibilitychange',()=>{
   pt=performance.now();
  }
 });
-let pt=performance.now(),slowFrames=0,fastFrames=0;
+let pt=performance.now(),slowFrames=0,fastFrames=0,lastMobileRender=0;
 (function loop(n){
  requestAnimationFrame(loop);
  const rd=Math.max(0,(n-pt)/1000);pt=n;
@@ -435,11 +443,12 @@ let pt=performance.now(),slowFrames=0,fastFrames=0;
  // time without one huge unstable physics step after a temporary GPU stall.
  const elapsed=Math.min(rd,.2),steps=Math.max(1,Math.ceil(elapsed/.035)),dt=elapsed/steps;
  if(touchDisplay){
-  slowFrames=rd>.034?slowFrames+1:0;fastFrames=rd<.019?fastFrames+1:0;
+  slowFrames=rd>.034?slowFrames+1:Math.max(0,slowFrames-1);fastFrames=rd<.019?fastFrames+1:0;
   if(slowFrames>=16&&rsc>minScale){rsc=Math.max(minScale,rsc-.07);rs();slowFrames=0}
-  else if(fastFrames>=120&&rsc<1){rsc=Math.min(1,rsc+.025);rs();fastFrames=0}
+  else if(fastFrames>=120&&!multiplayerConfig&&rsc<1){rsc=Math.min(1,rsc+.025);rs();fastFrames=0}
  }
  for(let i=0;i<steps;i++)update(dt);
- updateRain(elapsed);render(elapsed);
+ updateRain(elapsed);
+ if(!touchDisplay||!multiplayerConfig||n-lastMobileRender>=30){render(elapsed);lastMobileRender=n}
 })(pt);
 document.addEventListener('contextmenu',e=>e.preventDefault());

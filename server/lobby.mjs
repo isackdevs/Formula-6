@@ -4,7 +4,7 @@ import {WebSocketServer,WebSocket} from 'ws';
 const CODE='ABCDEFGHJKLMNPQRSTUVWXYZ';
 const send=(ws,value)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(value))};
 const code=()=>Array.from({length:6},()=>CODE[randomInt(CODE.length)]).join('');
-const roster=room=>[...room.members].map(c=>({id:c.id,name:c.name,number:c.number}));
+const roster=room=>[...room.members].map(c=>({id:c.id,name:c.name,username:c.username||'',number:c.number}));
 
 // One Render instance owns the active rooms. No browser can set another user's
 // identity, start a solo race, or forge a position outside the sane track bounds.
@@ -35,7 +35,7 @@ export function createLobbyServer(server,{authenticate,friendship=async()=>false
      const identity=await authenticate(m.token);
      if(!identity?.id||!identity.name)throw Error('Complete your racer profile first');
      const previous=clients.get(identity.id);if(previous){previous.ws.close(1008,'Another session signed in');clients.delete(identity.id);leave(previous)}
-     Object.assign(c,{id:identity.id,name:identity.name.slice(0,10),number:identity.number,token:m.token,friends:new Set(identity.friends||[])});clients.set(c.id,c);clearTimeout(deadline);
+     Object.assign(c,{id:identity.id,name:identity.name.slice(0,10),username:identity.username?.slice(0,20)||'',number:identity.number,token:m.token,friends:new Set(identity.friends||[])});clients.set(c.id,c);clearTimeout(deadline);
      send(ws,{type:'auth_ok',id:c.id});presence();return;
     }
     if(m.type==='refresh_friends'){const identity=await authenticate(c.token);c.friends=new Set(identity.friends||[]);presence();return}
@@ -66,18 +66,8 @@ export function createLobbyServer(server,{authenticate,friendship=async()=>false
     if(m.type==='start'){
      if(room.host!==c.id||room.phase!=='waiting')throw Error('Only the host can start');
      if(room.members.size<2)throw Error('At least two players are required');
-     room.phase='race';room.startAt=null;room.ready=new Set();publish(room);
+     room.phase='race';room.startAt=Date.now()+65000+Math.max(0,Math.ceil(room.members.size/2)-2)*2800;publish(room);
      for(const member of room.members)send(member.ws,{type:'race_start',code:room.code,startAt:room.startAt,laps:room.laps,npcs:room.npcs,host:room.host,players:roster(room)});
-     return;
-    }
-    if(m.type==='race_ready'){
-     if(room.phase!=='race'||room.startAt)return;
-     room.ready.add(c.id);
-     if(room.members.size===room.ready.size){
-      room.startAt=Date.now()+11000;
-      publish(room);
-      for(const member of room.members)send(member.ws,{type:'race_go',startAt:room.startAt});
-     }
      return;
     }
     if(m.type==='state'){
@@ -95,7 +85,7 @@ export function createLobbyServer(server,{authenticate,friendship=async()=>false
   });
  });
  const ticker=setInterval(()=>{
-  for(const room of rooms.values())if(room.phase==='race'&&room.startAt){
+  for(const room of rooms.values())if(room.phase==='race'&&Date.now()>=room.startAt-7000){
    const players=[...room.members].filter(c=>c.position&&Date.now()-c.last<5000).map(c=>({id:c.id,name:c.name,...c.position}));
    for(const c of room.members)send(c.ws,{type:'snapshot',players,npcs:room.npcStates||[],serverTime:Date.now()});
   }

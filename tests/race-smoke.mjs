@@ -198,10 +198,13 @@ message({type:'race-ping',ms:83});assert.equal(element('racePing').textContent,'
 message({type:'race-snapshot',players:[{id:'second',x:170,y:0,z:-51,h:1,speed:40,meters:100}],npcs:[]});
 assert.equal(vm.runInContext('peers[0].s',context),100,'Remote race position reaches the live timing tower');
 vm.runInContext('drawPeers(.016)',context);
-assert.equal(vm.runInContext('peers[0].slot',context),14,'The guest occupies the next actual grid slot');
+assert.equal(vm.runInContext('peers[0].slot',context),2,'The guest starts beside the host in grid slot 2');
 message({type:'race-config',settings:{playerName:'VER',multiplayer:{self:'second',host:'first',npcs:false,laps:8,startAt:Date.now()+25000,players:[{id:'first',name:'Lewis Hamilton'},{id:'second',name:'Max Verstappen'}]}}});
-assert.equal(vm.runInContext('peers[0].slot',context),13,'A joining racer must not render the host in their own grid slot');
+assert.equal(vm.runInContext('peers[0].slot',context),1,'A joining racer sees the host in grid slot 1');
 
+message({type:'race-config',settings:{multiplayer:{self:'first',host:'first',npcs:true,laps:2,startAt:Date.now()+65000,players:[{id:'first',name:'Lewis Hamilton'},{id:'second',name:'Max Verstappen'}]}}});
+assert.equal(vm.runInContext('ai.bots[0].slot',context),3,'NPCs begin after the human drivers in slot 3');
+assert.equal(vm.runInContext('ai.bots.length',context),12,'Two drivers and twelve NPCs fill fourteen places');
 const raceCss=fs.readFileSync('public/race.css','utf8');
 assert.match(raceCss,/bottom:calc\(clamp\(24px,8dvh,44px\) \+ env\(safe-area-inset-bottom\)\)/,'Landscape pedals sit above the screen bottom');
 assert.match(raceCss,/width:clamp\(78px,11vw,106px\);height:clamp\(70px,19dvh,88px\)/,'Mobile controls use thumb-sized targets');
