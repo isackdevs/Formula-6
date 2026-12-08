@@ -102,7 +102,10 @@ const difficultyControl=root.querySelector('#menuDifficulty');
 function setDifficulty(value){
  if(!['easy','normal','hard'].includes(value))return;
  state.difficulty=value;
- difficultyControl.querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.menuDifficulty===value));
+ difficultyControl.querySelectorAll('button').forEach(b=>{
+  const selected=b.dataset.menuDifficulty===value;
+  b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));
+ });
 }
 difficultyControl.querySelectorAll('button').forEach(b=>listen(b,'click',()=>setDifficulty(b.dataset.menuDifficulty)));
 setDifficulty('normal');
