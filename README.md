@@ -30,6 +30,6 @@ gradle -p android :app:assembleRelease
 cp android/app/build/outputs/apk/release/app-release.apk apk-release.apk
 ```
 
-The GitHub Actions **Android APK release** workflow runs these steps on `main` and uploads `apk-release.apk`. The release variant is **test-signed with the Android debug key**, so it is installable for testing but not a production/Play Store signing identity; installing an APK made on a different runner may require uninstalling the old copy first. Keep a private release keystore outside the repository before public distribution.
+The GitHub Actions **Android APK release** workflow runs these steps on `main` and uploads `apk-release.apk`. A manual run on a non-main branch with `attach-to-branch` can also attach the requested APK file directly to that branch for download. The release variant is **test-signed with the Android debug key**, so it is installable for testing but not a production/Play Store signing identity; installing an APK made on a different runner may require uninstalling the old copy first. Keep a private release keystore outside the repository before public distribution.
 
 `version.json` is generated alongside each Vite build. Active desktop/mobile sessions check for a changed build on focus and periodically; when it changes, they show “The current session is old. Refresh the page.” and a Refresh button. Offline sessions are not incorrectly labelled stale.
