@@ -1,8 +1,9 @@
 """Derive a blank, compositable multiplayer grid from the user's ORIGINAL film.
 
 Keep its 0–4.35s title and the Mercedes borders, red central markers,
-vertical STARTING GRID lettering and camera cuts. Remove baked George Russell,
-PLAYER 13, and NPC/position captions so live identities can be drawn over it.
+vertical STARTING GRID lettering and camera cuts. Remove baked PLAYER/NPC
+identity captions, but retain the original outlined position numerals and their
+placement so live names can be drawn below them.
 Requires numpy, Pillow and ffmpeg; the generated assets are committed.
 Usage: python scripts/make-multiplayer-grid.py [ffmpeg-path]
 """
@@ -45,10 +46,25 @@ try:
             red=(r>32)&(r>g*1.6)&(r>b*1.6)
             gold=(r>55)&(g>40)&(g>r*.42)&(b<r*.72)
             keep=center.copy()
+            # Keep the film's actual outlined position numerals at their
+            # original coordinates. The old edit erased these and replaced
+            # them with a large italic caption over the driver's face.
+            original=image.copy()
             zone[:]=[12,15,22]
             # Rebuild only the supplied central F6 red / yellow graphics.
             np.copyto(image[140:720,550:800],keep,where=(red|gold)[:,:,None])
             for x,strip in lines: image[140:720,x-2:x+3]=strip
+            # Preserve the exact moving film lettering for 4TH–14TH. The
+            # source mistakenly says 1TH/2TH/3TH: keep their outlined digits
+            # but clear TH so the correct suffix can be added live in the UI.
+            seconds=frames/fps
+            first=13 if seconds<8.9 else 11 if seconds<14.3 else 9 if seconds<19.2 else 7 if seconds<23.7 else 5 if seconds<28.8 else 3 if seconds<33 else 1
+            for x0,x1,y0,y1 in ((405,665,360,535),(680,970,395,555)):
+                if first<=3:
+                    x1=(567 if x0==405 else 850) if first<=2 else (567 if x0==405 else 970)
+                area=original[y0:y1,x0:x1]
+                white=np.min(area,axis=2)>125
+                np.copyto(image[y0:y1,x0:x1],area,where=white[:,:,None])
         writer.stdin.write(image.tobytes())
         frames+=1
 finally:

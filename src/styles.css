@@ -33,8 +33,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 /* Unlike the opening logo, the grid presentation fills the entire viewport.
    Stretch rather than crop so its edge labels and driver names remain visible. */
 #gridvid{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:fill;flex:none}
-#gridFilmPortrait[hidden]{display:none}
-#gridFilmPortrait{position:absolute;left:13.4%;top:18%;width:32.8%;height:60%;object-fit:contain;object-position:left bottom;z-index:2;pointer-events:none}
 #raceframe{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:105;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .95s ease}
 #raceframe.visible{visibility:visible;pointer-events:auto}
 
@@ -51,16 +49,25 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #aerialFallback{position:fixed;inset:0;z-index:2;background-color:#62675e;background-position:center;background-repeat:no-repeat;background-size:contain;transform:scale(1.3) rotate(-9deg);filter:brightness(.85)}
 #aerialFallback.active{animation:aerialSweep 15s linear both}
 @keyframes aerialSweep{0%{transform:scale(1.35) rotate(-9deg)}33%{transform:scale(1.55) rotate(-3deg)}34%{transform:scale(1.35) rotate(9deg)}66%{transform:scale(1.5) rotate(3deg)}67%{transform:scale(1.4) rotate(-15deg)}100%{transform:scale(1.55) rotate(-8deg)}}
-/* Live captions are aligned with the two halves of the supplied 1280×720
-   starting-grid FILM. No replacement stage, boxes or generic helmets. */
+/* The original film supplies the outlined position numerals in its own font
+   and coordinates. Each occupied slot receives the supplied-film portrait;
+   captions occupy only the original low name strip, never the actor's face. */
 #multiGridIntro[hidden],#multiGridIntro[hidden].active{display:none}
-#multiGridIntro{display:none;position:absolute;inset:26% 7% 5%;z-index:3;pointer-events:none;color:#fff;text-align:center;font-family:"Trebuchet MS",Arial,sans-serif;text-shadow:0 2px 6px #000}
-#multiGridIntro.active{display:grid;grid-template-columns:44% 44%;gap:12%;align-items:center}
-.gridFilmDriver{height:100%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:5%;box-sizing:border-box;overflow:hidden}
-.gridFilmDriver strong{font:italic 900 clamp(27px,5vw,86px)/1 Arial,sans-serif;letter-spacing:-.065em;margin-bottom:auto;margin-top:8%;color:#fff}
-.gridFilmDriver b{font:italic 900 clamp(24px,4vw,75px)/1 Arial,sans-serif;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
-.gridFilmDriver small{font:900 clamp(12px,1.7vw,30px)/1.15 Arial,sans-serif;color:#f3db21;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-top:2%}
-@media(max-height:480px){#multiGridIntro{inset:27% 7% 5%}.gridFilmDriver strong{font-size:clamp(22px,5vh,50px)}.gridFilmDriver b{font-size:clamp(22px,5vh,44px)}.gridFilmDriver small{font-size:clamp(12px,3vh,24px)}}
+#multiGridIntro{display:none;position:absolute;inset:0;z-index:3;pointer-events:none;color:#fff;font-family:"Arial Black",Arial,sans-serif}
+#multiGridIntro.active{display:block}
+.gridFilmDriver{position:absolute;top:0;height:100%;box-sizing:border-box;min-width:0;text-align:center}
+.gridFilmDriver:first-child{left:10%;width:36%}
+.gridFilmDriver:last-child{left:54%;width:40%}
+.gridFilmPortrait{position:absolute;left:9%;top:18%;width:94%;height:60%;object-fit:contain;object-position:left bottom;mix-blend-mode:screen;pointer-events:none}
+.gridFilmDriver:last-child .gridFilmPortrait{left:0;width:85%}
+/* 1TH/2TH/3TH in the supplied file have incorrect endings. Their exact
+   outlined numbers remain in the film; only ST/ND/RD is drawn here. */
+.gridFilmSuffix{position:absolute;left:98%;top:64%;font:700 clamp(19px,3.55vw,66px)/1 Arial,sans-serif;letter-spacing:-.03em;white-space:nowrap;text-shadow:0 1px 2px #000}
+.gridFilmDriver:last-child .gridFilmSuffix{left:35%;top:64%}
+#multiGridIntro[data-shot="3"] .gridFilmDriver:first-child .gridFilmSuffix{top:62%}
+.gridFilmDriver b{position:absolute;top:80%;left:0;width:100%;font:900 clamp(22px,4vw,73px)/1 "Arial Black",Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;letter-spacing:-.04em;text-shadow:0 2px 5px #000}
+.gridFilmDriver small{position:absolute;top:91%;left:0;width:100%;font:900 clamp(12px,1.7vw,30px)/1.15 Arial,sans-serif;color:#f3db21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 5px #000}
+@media(max-height:480px){.gridFilmDriver b{font-size:clamp(22px,5vh,48px)}.gridFilmDriver small{font-size:clamp(12px,3vh,24px)}.gridFilmSuffix{font-size:clamp(18px,5vh,46px)}}
 /* The player card in the supplied grid film is baked in. Only its name/number
    region is replaced for a signed-in racer while that one scene is on screen. */
 #gridPlayerPlate[hidden]{display:none}
