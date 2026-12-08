@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "test": "node tests/race-smoke.mjs && node tests/race-mobile.mjs && node tests/online-webview.mjs && node tests/multiplayer-contract.mjs && node tests/lobby-server.mjs",
+    "test": "node tests/race-smoke.mjs && node tests/race-mobile.mjs && node tests/online-webview.mjs && node tests/multiplayer-contract.mjs && node tests/multiplayer-sequence.mjs && node tests/lobby-server.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "server": "node server/index.mjs"
   },

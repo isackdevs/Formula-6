@@ -66,12 +66,22 @@ export function createLobbyServer(server,{authenticate,friendship=async()=>false
     if(m.type==='start'){
      if(room.host!==c.id||room.phase!=='waiting')throw Error('Only the host can start');
      if(room.members.size<2)throw Error('At least two players are required');
-     room.phase='race';room.startAt=Date.now()+30000;publish(room);
+     room.phase='race';room.startAt=null;room.ready=new Set();publish(room);
      for(const member of room.members)send(member.ws,{type:'race_start',code:room.code,startAt:room.startAt,laps:room.laps,npcs:room.npcs,host:room.host,players:roster(room)});
      return;
     }
+    if(m.type==='race_ready'){
+     if(room.phase!=='race'||room.startAt)return;
+     room.ready.add(c.id);
+     if(room.members.size===room.ready.size){
+      room.startAt=Date.now()+11000;
+      publish(room);
+      for(const member of room.members)send(member.ws,{type:'race_go',startAt:room.startAt});
+     }
+     return;
+    }
     if(m.type==='state'){
-     if(room.phase!=='race'||Date.now()<room.startAt-7000)return;
+     if(room.phase!=='race'||!room.startAt||Date.now()<room.startAt-7000)return;
      const p=m.position;if(!p||![p.x,p.y,p.z,p.h,p.speed].every(Number.isFinite)||Math.abs(p.x)>1200||Math.abs(p.z)>1200||Math.abs(p.y)>150||Math.abs(p.h)>30||p.speed<0||p.speed>125)return;
      const now=Date.now(),dt=(now-c.last)/1000;
      if(c.position&&dt>0&&dt<3&&Math.hypot(p.x-c.position.x,p.z-c.position.z)>Math.max(8,dt*145))return;
@@ -85,7 +95,7 @@ export function createLobbyServer(server,{authenticate,friendship=async()=>false
   });
  });
  const ticker=setInterval(()=>{
-  for(const room of rooms.values())if(room.phase==='race'){
+  for(const room of rooms.values())if(room.phase==='race'&&room.startAt){
    const players=[...room.members].filter(c=>c.position&&Date.now()-c.last<5000).map(c=>({id:c.id,name:c.name,...c.position}));
    for(const c of room.members)send(c.ws,{type:'snapshot',players,npcs:room.npcStates||[],serverTime:Date.now()});
   }

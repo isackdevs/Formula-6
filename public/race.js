@@ -185,6 +185,7 @@ function begin(){
 addEventListener('message',e=>{
  if(e.origin!==location.origin)return;
  if(e.data?.type==='start-race')begin();
+ if(e.data?.type==='race-start-time'&&multiplayerConfig&&Number.isFinite(e.data.startAt))multiplayerConfig.startAt=e.data.startAt;
  if(e.data?.type==='prepare-race'&&ready){render(0);parent.postMessage({type:'race-rendered'},location.origin)}
  if(e.data?.type==='race-finished'&&multiplayerConfig){
   state='paused';clearInput();$('pauseMenu').hidden=false;$('pauseSettings').hidden=true;$('pauseMain').hidden=false;

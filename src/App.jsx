@@ -51,6 +51,7 @@ export default function App(){
     <div id="gridscr" onContextMenu={event=>event.preventDefault()}><video id="gridvid" playsInline /><div id="multiGridIntro" hidden /><div id="gridPlayerPlate" aria-label="Your starting grid profile" hidden><strong id="gridPlayerName" /><span id="gridPlayerNumber" /></div></div>
     <iframe id="raceframe" title="Sepang Grand Prix race" tabIndex={0} allow="autoplay" />
     <div id="sequenceShade" />
+    <div id="aerialFallback" hidden aria-label="Sepang circuit aerial view" />
     <div id="aerialStatus" role="status" hidden>Loading aerial view…</div>
     <img id="sepangSponsors" src={sepangSponsors} alt="PETRONAS Sepang International Circuit partners" />
     <button id="enableSound" type="button" hidden>Tap to play music</button>
