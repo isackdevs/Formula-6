@@ -54,6 +54,12 @@ export default function App(){
     <img id="sepangSponsors" src={sepangSponsors} alt="PETRONAS Sepang International Circuit partners" />
     <button id="enableSound" type="button" hidden>Tap to play music</button>
     <button id="back" type="button">Back</button>
+    <div id="menuDifficulty" hidden aria-label="NPC difficulty">
+      <strong>NPC DIFFICULTY</strong>
+      <button type="button" data-menu-difficulty="easy">EASY</button>
+      <button type="button" data-menu-difficulty="normal">NORMAL</button>
+      <button type="button" data-menu-difficulty="hard">HARD</button>
+    </div>
     <div id="hint">Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.</div>
     {outdated&&<div id="oldSession" role="alertdialog" aria-modal="true" aria-label="Refresh required">
       <div><p>The current session is old. Refresh the page.</p><button type="button" onClick={refresh}>Refresh</button></div>
