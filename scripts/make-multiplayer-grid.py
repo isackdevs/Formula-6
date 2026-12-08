@@ -41,3 +41,15 @@ finally:
     reader.stdout.close();writer.stdin.close()
 if reader.wait() or writer.wait():raise RuntimeError('Grid video decode or encode failed')
 print(f'Composited {frames} frames from {source} into {target}')
+
+# Two real drivers with NPCs off use the original title and its final 1st/2nd
+# shot in one continuous file. This removes a long H.264 seek on mobile and
+# ensures the decoded picture and caption cannot show different film shots.
+subprocess.run([ffmpeg,'-loglevel','error','-y','-i',target,
+    '-filter_complex',
+    '[0:v]trim=start=0:end=4.35,setpts=PTS-STARTPTS[a];'
+    '[0:v]trim=start=33.1:end=37.85,setpts=PTS-STARTPTS[b];'
+    '[a][b]concat=n=2:v=1:a=0[v]',
+    '-map','[v]','-an','-c:v','libx264','-preset','veryfast',
+    '-crf','23','-pix_fmt','yuv420p','-movflags','+faststart',
+    'src/assets/multiplayer-grid-duel.mp4'],check=True)

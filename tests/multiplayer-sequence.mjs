@@ -7,7 +7,8 @@ const server=fs.readFileSync('server/lobby.mjs','utf8');
 const race=fs.readFileSync('public/race.js','utf8');
 assert.match(engine,/later\(playCinematic,700\)/,'Opening film still plays in both modes');
 assert.match(engine,/if\(sequence==='flyover'&&elapsed>=15000\)beginGridVideo\(\)/,'Full 15-second flyover leads to the supplied grid film');
-assert.match(engine,/gridVid\.src=multiplayer\?MULTI_GRID_VIDEO:GRID_VIDEO/,'Single-player keeps its original film; multiplayer receives corrected original footage');
+assert.match(engine,/gridVid\.src=multiplayer\?\(gridDuel\?MULTI_GRID_DUEL:MULTI_GRID_VIDEO\):GRID_VIDEO/,'Single-player keeps its original film; multiplayer uses the derived footage or seamless two-driver clip');
+assert.match(engine,/onGridDecoded\(metadata\.mediaTime\)/,'Names are tied to decoded frames, not the requested seek time');
 assert.match(engine,/\{start:33\.1,end:37\.85,slots:\[1,2\]\}/,'Grid one and two use the actual final shot of the supplied film');
 assert.match(engine,/GRID_SHOTS\.filter\(shot=>shot\.slots\[0\]<=multiplayer\.players\.length\)/,'Drivers-only skips shots of absent NPCs');
 assert.match(engine,/name\.textContent=racer\?\.name/,'Real profile display names replace baked labels');
@@ -21,6 +22,7 @@ assert.match(race,/const slots=Array\.from\(\{length:14\},\(_,i\)=>i\+1\)/,'Actu
 assert.match(race,/new THREE\.InstancedMesh\(part\.mesh\.geometry,part\.mesh\.material,peers\.length\)/,'Mobile remote cars reuse Mercedes LOD, not three boxes');
 assert.match(race,/const transforms=peers\.map\(p=>/,'Remote drivers interpolate once per frame instead of once per mesh');
 assert.match(race,/if\(!touchDisplay\|\|!multiplayerConfig\|\|n-lastMobileRender>=30\)/,'Physics remains responsive while mobile render rate is bounded');
+assert(fs.statSync('src/assets/multiplayer-grid-duel.mp4').size>50000,'Two-driver clip is pre-encoded from the original film');
 const film=fs.readFileSync('src/assets/multiplayer-grid.mp4');
 assert(film.length>100000,'Derived source footage is present, not a procedural replacement');
 const generator=fs.readFileSync('scripts/make-multiplayer-grid.py','utf8');
