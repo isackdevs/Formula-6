@@ -27,10 +27,11 @@ export default function Multiplayer({root}){
   const popup=()=>{setOpen(true);setEditing(!profile);setMessage('')};
   const screen=e=>{setMenu(e.detail==='menu');if(e.detail!=='play')setOpen(false)};
   const escape=e=>{if(e.key==='Escape'){setOpen(false);setAdd(false);setEditing(false)}};
-  root.current.addEventListener('f6-multiplayer',popup);root.current.addEventListener('f6-screen',screen);window.addEventListener('keydown',escape);
+  const authReturn=()=>setBusy(false);
+  root.current.addEventListener('f6-multiplayer',popup);root.current.addEventListener('f6-screen',screen);window.addEventListener('keydown',escape);window.addEventListener('f6-auth-return',authReturn);
   const {data:{subscription}}=client.auth.onAuthStateChange((_event,session)=>{setUser(session?.user||null)});
   client.auth.getUser().then(({data})=>setUser(data.user||null)).catch(()=>{});
-  return()=>{root.current?.removeEventListener('f6-multiplayer',popup);root.current?.removeEventListener('f6-screen',screen);window.removeEventListener('keydown',escape);subscription.unsubscribe()};
+  return()=>{root.current?.removeEventListener('f6-multiplayer',popup);root.current?.removeEventListener('f6-screen',screen);window.removeEventListener('keydown',escape);window.removeEventListener('f6-auth-return',authReturn);subscription.unsubscribe()};
  },[root,profile]);
  useEffect(()=>{
   if(!user){setProfile(null);setFriends([]);setEditing(false);return}
@@ -82,7 +83,11 @@ export default function Multiplayer({root}){
  const refreshFriends=async()=>{const {data,error}=await client.from('racer_friends').select('friend_id,racer_profiles!racer_friends_friend_id_fkey(username,display_name,avatar_url)').eq('user_id',user.id);if(error)throw error;setFriends(data||[]);socket.current?.send(JSON.stringify({type:'refresh_friends'}))};
  const removeFriend=async id=>{if(!window.confirm('Remove this friend for both racers?'))return;try{const {error}=await client.rpc('remove_racer_friend',{target_friend:id});if(error)throw error;await refreshFriends();setMessage('Friend removed.')}catch(error){setMessage(error.message)}};
  useEffect(()=>{root.current?.dispatchEvent(new CustomEvent('f6-profile',{detail:profile?.display_name?timingCode(profile.display_name):'YOU'}))},[profile,root]);
- const signIn=async()=>{setBusy(true);const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error){setMessage(error.message);setBusy(false)}};
+ const signIn=async()=>{setBusy(true);setMessage('');try{
+  const inApp=new URLSearchParams(location.search).has('f6_android_app');
+  const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:inApp?'formula6://auth/callback':location.origin+location.pathname}});
+  if(error)throw error;
+ }catch(error){setMessage(error.message||'Google sign-in could not start.');setBusy(false)}};
  const save=async e=>{e.preventDefault();if(!user)return;setBusy(true);setMessage('');try{
   const name=form.display_name.trim(),username=form.username.trim().toLowerCase(),abbreviation=timingCode(name),number=Number(form.racing_number);
   if(name.length<1||name.length>10||!(/^[a-z0-9_]{3,20}$/.test(username))||!Number.isInteger(number)||number<1||number>99)throw Error('Check display name (1–10), friend username (3–20), and racing number (1–99).');
