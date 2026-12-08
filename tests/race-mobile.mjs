@@ -39,6 +39,8 @@ assert(messages.some(m=>m.type==='race-ready'),'Mobile LOD and textures load');
 assert(vm.runInContext('touchDisplay',ctx),'The mobile branch is active');
 assert(vm.runInContext('ai.parts[0].mesh.geometry.index.count < car.children[0].children[0].children[0].geometry.index.count',ctx),'Mobile uses reduced Mercedes geometry');
 assert(vm.runInContext('ai.haloParts.some(mesh=>mesh.geometry.index.count===1698*3)',ctx),'Mobile halo state also includes the separated round head');
+assert(vm.runInContext('ai.haloParts.some(mesh=>mesh.geometry.index.count===96)',ctx),'Mobile Halo Off includes the exact eye-line cap');
+assert.equal(vm.runInContext(`(()=>{const geo=ai.parts.find(part=>part.mesh.userData.materialName==='mercedes_detail.007'&&!ai.haloParts.includes(part.mesh)).mesh.geometry,p=geo.attributes.position,a=geo.index.array;let count=0;for(let i=0;i<a.length;i+=3)if([a[i],a[i+1],a[i+2]].every(j=>Math.abs(p.getX(j))<.01&&p.getY(j)>.82&&p.getY(j)<.84&&p.getZ(j)>.505&&p.getZ(j)<.518))count++;return count})()`,ctx),0,'Reduced mobile NPC/remote geometry does not reintroduce the black dot');
 assert(vm.runInContext("ai.parts.find(part=>part.mesh.userData.materialName==='mercedes_paint.007'&&!ai.haloParts.includes(part.mesh)).mesh.geometry.index.count",ctx)>1000,'The rest of the mobile car paint remains');
 assert(vm.runInContext("ai.parts.find(part=>part.mesh.userData.materialName==='mercedes_paint.007'&&!ai.haloParts.includes(part.mesh)).mesh.geometry.index.count < RACE_LOD['0:8'][1]",ctx),'The raw mobile paint LOD no longer contains a second unhideable round head');
 assert(vm.runInContext('BASE*rsc',ctx)<=1,'Initial mobile render scale avoids expensive full-device DPR');

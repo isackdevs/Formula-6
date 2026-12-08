@@ -79,8 +79,11 @@ assert(vm.runInContext('haloMast?.geometry.index.count',context)>0,'Remaining ma
 assert.equal(vm.runInContext('haloMast.visible',context),false,'Halo off hides the mast too');
 assert(vm.runInContext('haloDetails.length',context)>=2,'Centre cockpit fragments are separated from body materials');
 assert.equal(vm.runInContext('haloDetails.every(mesh=>!mesh.visible)',context),true,'Halo off hides cockpit fragments as well');
-assert.equal(vm.runInContext('haloDetails.filter(mesh=>mesh.userData.driverHead).length',context),1,'The dark round head is separated from the permanent body');
-assert.equal(vm.runInContext('haloDetails.find(mesh=>mesh.userData.driverHead).visible',context),false,'Halo Off hides the remaining black sphere');
+assert.equal(vm.runInContext('haloDetails.find(mesh=>mesh.userData.haloEyeCap)?.geometry.index.count',context),96,'The exact 32-triangle eye-line cap is split out of the detail mesh');
+assert.equal(vm.runInContext('haloDetails.find(mesh=>mesh.userData.haloEyeCap).visible',context),false,'Halo Off hides the raycast-identified black dot');
+assert.equal(vm.runInContext(`(()=>{place(24);render(0);cam.aspect=933/433;cam.updateProjectionMatrix();sc.updateMatrixWorld(true);cam.updateMatrixWorld(true);const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(465/933*2-1,1-222/433*2),cam);const remaining=ray.intersectObjects(car.children,true).filter(hit=>hit.distance<1&&hit.object.visible).length;place(N-6);px-=R[idx][0]*1.8;pz-=R[idx][1]*1.8;py=gy();cam.aspect=1280/720;cam.updateProjectionMatrix();return remaining})()`,context),0,'The cockpit sightline no longer intersects a visible floating dot');
+assert.equal(vm.runInContext('haloDetails.filter(mesh=>mesh.userData.driverHead).length',context),1,'The round head remains separated from the permanent body');
+assert.equal(vm.runInContext('haloDetails.find(mesh=>mesh.userData.driverHead).visible',context),false,'Halo Off hides the separate round head');
 assert.equal(vm.runInContext('haloDetails.find(mesh=>mesh.userData.driverHead).geometry.index.count',context),1698*3,'Only the round head shell is removed, not the Mercedes body');
 assert(vm.runInContext("car.children[0].children[0].children.find(mesh=>mesh.userData.lodKey==='0:8').geometry.index.count",context)>30000,'The main Mercedes paint still renders');
 assert(vm.runInContext("haloDetails.some(mesh=>mesh.userData.materialName==='mercedes_carbon1.007')",context),

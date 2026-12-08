@@ -46,10 +46,25 @@ function splitHaloMast(geo,detail=false){
  accessory.setIndex(mast);geo.setIndex(body);
  return accessory;
 }
+// The Mercedes detail atlas contains a tiny, 32-triangle round cap at the
+// driver's eye line. A rendered cockpit raycast (screen centre, Halo Off)
+// hits this at 0.41 m; perspective makes it the black dot on the road. The
+// broader mast crop starts farther forward and did not include this cap.
+function splitHaloEyeCap(geo,strict=true){
+ const p=geo.attributes.position,indices=geo.index.array,body=[],cap=[];
+ for(let i=0;i<indices.length;i+=3){
+  const ids=[indices[i],indices[i+1],indices[i+2]];
+  const eye=ids.every(j=>Math.abs(p.getX(j))<.01&&p.getY(j)>.82&&p.getY(j)<.84&&p.getZ(j)>.505&&p.getZ(j)<.518);
+  (eye?cap:body).push(...ids);
+ }
+ if(!cap.length||strict&&cap.length!==96)return null; // Full model: fail closed if it changes.
+ const shell=new THREE.BufferGeometry();
+ for(const [name,attribute] of Object.entries(geo.attributes))shell.setAttribute(name,attribute);
+ shell.setIndex(cap);geo.setIndex(body);return shell;
+}
 // The film's Mercedes includes a separate, round driver-head shell in the
-// paint atlas. When the halo is off this shell reads as the lone black orb
-// ahead of the cockpit. Split the connected component, not a rectangular
-// vertex crop: the neighbouring chassis shares the same texture and bounds.
+// paint atlas. Split the connected component, not a rectangular vertex crop:
+// the neighbouring chassis shares the same texture and bounds.
 function splitDriverHead(geo){
  const position=geo.attributes.position,index=geo.index.array;
  const parent=new Int32Array(position.count);for(let i=0;i<parent.length;i++)parent[i]=i;
@@ -107,6 +122,8 @@ if(p.name==='body'&&m.n==='mercedes_paint.007'){
  if(head){const part=new THREE.Mesh(head,mt);part.userData.haloPart=true;part.userData.materialName=m.n;part.userData.driverHead=true;inn.add(part);haloDetails.push(part)}
 }
 if(p.name==='body'&&m.n==='mercedes_detail.007'){
+ const cap=splitHaloEyeCap(geo);
+ if(cap){const part=new THREE.Mesh(cap,mt);part.userData.haloPart=true;part.userData.haloEyeCap=true;part.userData.materialName=m.n;inn.add(part);haloDetails.push(part)}
  const mast=splitHaloMast(geo);
  if(mast){haloMast=new THREE.Mesh(mast,mt);haloMast.userData.haloPart=true;inn.add(haloMast)}
 }

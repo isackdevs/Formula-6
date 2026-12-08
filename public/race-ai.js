@@ -129,6 +129,9 @@ const RaceAI=(()=>{
       // The LOD index comes from the original unsplit body: strip its round
       // head here too. The dedicated head mesh below handles Halo On/Off.
       if(source.userData.materialName==='mercedes_paint.007')splitDriverHead(geometry)?.dispose();
+      // Original reduced indices still contain 30 of the eye-line cap's
+      // triangles; removing it here keeps mobile NPCs/peers in sync.
+      if(source.userData.materialName==='mercedes_detail.007')splitHaloEyeCap(geometry,false)?.dispose();
      }
      const mesh=new THREE.InstancedMesh(geometry,source.material,count);
      mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

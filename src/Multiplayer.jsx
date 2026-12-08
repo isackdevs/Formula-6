@@ -19,14 +19,30 @@ export const timingCode=name=>{
  return ((words.length>1?words.at(-1):letters)+'XXX').slice(0,3);
 };
 export default function Multiplayer({root}){
- const socket=useRef(null),pingTimer=useRef(null),racing=useRef(false),knownFriends=useRef('');
+ const socket=useRef(null),pingTimer=useRef(null),racing=useRef(false),knownFriends=useRef(''),profileRef=useRef(null);
  const [retry,setRetry]=useState(0);
  const [disconnectNotice,setDisconnectNotice]=useState(null);
  const [connected,setConnected]=useState(false),[lobby,setLobby]=useState(null),[online,setOnline]=useState([]),[invite,setInvite]=useState(null),[joinCode,setJoinCode]=useState(''),[view,setView]=useState('home');
  const [incoming,setIncoming]=useState([]),[outgoing,setOutgoing]=useState([]),[confirmFriend,setConfirmFriend]=useState(null);
  const [open,setOpen]=useState(false),[menu,setMenu]=useState(false),[user,setUser]=useState(null),[profile,setProfile]=useState(null),[friends,setFriends]=useState([]),[editing,setEditing]=useState(false),[form,setForm]=useState(blank),[picture,setPicture]=useState(null),[add,setAdd]=useState(false),[friendName,setFriendName]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ profileRef.current=profile;
  useEffect(()=>{
-  const popup=()=>{setOpen(true);setEditing(!profile);setMessage('')};
+  // The native keyboard changes viewport height, not the designed size of the
+  // menu. Keep its layout height until a real width/orientation change.
+  let width=window.innerWidth;
+  const measure=()=>{
+   const input=document.activeElement?.matches('input')&&document.activeElement.closest('.multiPanel');
+   if(width!==window.innerWidth||!input){
+    width=window.innerWidth;document.documentElement.style.setProperty('--multi-layout-height',`${window.innerHeight}px`);
+   }
+   document.documentElement.style.setProperty('--multi-visible-height',`${Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight)}px`);
+   if(input)setTimeout(()=>input.scrollIntoView({block:'nearest'}),80);
+  };
+  measure();window.addEventListener('resize',measure);window.visualViewport?.addEventListener('resize',measure);
+  return()=>{window.removeEventListener('resize',measure);window.visualViewport?.removeEventListener('resize',measure);document.documentElement.style.removeProperty('--multi-layout-height');document.documentElement.style.removeProperty('--multi-visible-height')};
+ },[]);
+ useEffect(()=>{
+  const popup=()=>{setOpen(true);setEditing(!profileRef.current);setMessage('')};
   const screen=e=>{setMenu(e.detail==='menu');if(e.detail!=='play')setOpen(false)};
   const escape=e=>{if(e.key==='Escape'){setOpen(false);setAdd(false);setEditing(false);setConfirmFriend(null)}};
   const authReturn=()=>setBusy(false);
@@ -34,7 +50,7 @@ export default function Multiplayer({root}){
   const {data:{subscription}}=client.auth.onAuthStateChange((_event,session)=>{setUser(session?.user||null)});
   client.auth.getUser().then(({data})=>setUser(data.user||null)).catch(()=>{});
   return()=>{root.current?.removeEventListener('f6-multiplayer',popup);root.current?.removeEventListener('f6-screen',screen);window.removeEventListener('keydown',escape);window.removeEventListener('f6-auth-return',authReturn);subscription.unsubscribe()};
- },[root,profile]);
+ },[root]);
  useEffect(()=>{
   if(!user){setProfile(null);setFriends([]);setIncoming([]);setOutgoing([]);knownFriends.current='';setEditing(false);return}
   let current=true;
@@ -43,7 +59,7 @@ export default function Multiplayer({root}){
    const {data:links,error:friendError}=await client.from('racer_friends').select('friend_id,racer_profiles!racer_friends_friend_id_fkey(username,display_name,avatar_url)').eq('user_id',user.id);
    if(current){if(friendError)setMessage(friendError.message);setFriends(links||[])}
   }load();return()=>{current=false};
- },[user]);
+ },[user?.id]);
  const send=message=>{if(socket.current?.readyState===WebSocket.OPEN){socket.current.send(JSON.stringify(message));return true}setMessage('Multiplayer is connecting. If it takes too long, tap Try Again.');return false};
  useEffect(()=>{
   if(!user||!profile)return;
