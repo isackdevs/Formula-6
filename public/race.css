@@ -16,8 +16,15 @@ button{font:800 15px system-ui,sans-serif;cursor:pointer;touch-action:none}butto
 #pauseButton{position:fixed;left:14px;top:190px;z-index:5;border:1px solid #fff7;background:#101821dd;color:white;border-radius:8px;min-width:48px;min-height:44px}
 #touchControls{display:none;position:fixed;z-index:4;bottom:calc(15px + env(safe-area-inset-bottom));left:12px;right:12px;justify-content:space-between;align-items:end;gap:7px;pointer-events:none}
 .touchCluster{display:flex;gap:8px}.touchCluster button,#touchCamera{pointer-events:auto;background:#0b1524d9;color:white;border:2px solid #7d9ca8;border-radius:14px;min-width:clamp(58px,12vw,92px);min-height:clamp(58px,12vw,88px);box-shadow:0 3px 12px #0008}
-.touchCluster button.pressed{background:#b21822;border-color:#ff6c70;transform:scale(.96)}#touchCamera{min-width:52px;min-height:48px;font-size:12px}
-@media(pointer:coarse),(max-width:740px){#touchControls{display:flex}#controls{display:none}#mini{width:130px;height:85px;right:8px;top:8px}#info{left:8px;top:8px;padding:5px 8px;font-size:10px}#spd{font-size:16px}#pauseButton{left:8px;top:150px}#gridStatus{top:7%}#lights{top:24%}}
+.touchCluster button.pressed{background:#b21822;border-color:#ff6c70;transform:scale(.96)}#touchCamera{position:fixed;right:12px;top:155px;bottom:auto;min-width:58px;min-height:48px;font-size:12px;z-index:6}
+/* Two-thumb driving: steering is anchored far left; throttle/brake far right.
+   The camera control is separate, above the pedals, not between steering keys. */
+#touchControls .touchCluster:first-child{position:fixed;left:calc(14px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));gap:14px}
+#touchControls .touchCluster:last-child{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));gap:14px}
+#touchControls [data-drive="a"],#touchControls [data-drive="d"]{min-width:clamp(76px,10vw,108px);min-height:clamp(78px,13vh,104px);font-size:25px}
+#touchControls [data-drive="w"]{min-width:clamp(90px,12vw,125px);min-height:clamp(85px,15vh,116px);background:#145047ee;border-color:#35c5a7}
+#touchControls [data-drive="s"]{min-width:clamp(76px,10vw,100px);min-height:clamp(78px,13vh,104px)}
+@media(pointer:coarse),(max-width:740px){#touchControls{display:flex}#controls{display:none}#mini{width:130px;height:85px;right:8px;top:8px}#info{left:8px;top:8px;padding:5px 8px;font-size:10px}#spd{font-size:16px}#pauseButton{left:8px;top:150px}#touchCamera{right:8px;top:105px}#gridStatus{top:7%}#lights{top:24%}}
 #pauseMenu[hidden],#pauseSettings[hidden],#pauseMain[hidden]{display:none}
 #pauseMenu{position:fixed;inset:0;z-index:20;background:#02080edb;display:grid;place-items:center;padding:16px;overflow:auto}
 .pauseCard{width:min(430px,100%);border:1px solid #6d818c;background:#101b29;padding:clamp(20px,4vw,34px);box-shadow:0 12px 40px #000a}

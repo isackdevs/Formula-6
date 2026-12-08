@@ -17,7 +17,7 @@ const cv=root.querySelector('#c'),hint=root.querySelector('#hint'),backBtn=root.
 const coarsePointer=matchMedia('(pointer:coarse)').matches;
 const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:!coarsePointer,powerPreference:'high-performance'});
 // Keep the aerial view in the GPU budget, especially on high-DPI phones.
-const maxAerialScale=coarsePointer?.8:1.1;
+const maxAerialScale=coarsePointer?.8:1;
 let aerialScale=Math.min(devicePixelRatio,maxAerialScale);
 renderer.setPixelRatio(aerialScale);
 const scene=new THREE.Scene(),cam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
@@ -215,8 +215,9 @@ const cinVid=root.querySelector('#cinvid');
 const gridScr=root.querySelector('#gridscr');
 const gridVid=root.querySelector('#gridvid');
 const raceFrame=root.querySelector('#raceframe');
-let raceReady=false,raceFadeStart=0;
+let raceReady=false,raceFadeStart=0,videoStartWall=0,gridStartWall=0,gridLastTime=0,gridLastProgressWall=0;
 const shade=root.querySelector('#sequenceShade');
+const aerialStatus=root.querySelector('#aerialStatus');
 const sponsors=root.querySelector('#sepangSponsors');
 const soundButton=root.querySelector('#enableSound');
 const music=new Audio(START_MUSIC);
@@ -232,8 +233,9 @@ listen(window,'message',event=>{
   if(event.data?.type==='race-ready'){
     raceReady=true;
     raceFrame.contentWindow.postMessage({type:'race-config',settings:{weather:state.weather,halo:state.halo,volume:state.vol}},location.origin);
-    if(sequence==='raceStarting')revealRace();
+    if(sequence==='raceStarting')raceFrame.contentWindow.postMessage({type:'prepare-race'},location.origin);
   }
+  if(event.data?.type==='race-rendered'&&sequence==='raceStarting')revealRace();
   if(event.data?.type==='race-settings'&&sequence==='race'){
     const settings=event.data.settings;
     if(settings && Number.isInteger(settings.weather)&&settings.weather>=0&&settings.weather<=2)setW(settings.weather);
@@ -248,8 +250,16 @@ listen(soundButton,'click',()=>{
 
 function prepareFlyover(){
   if(flyoverPromise)return;
-  flyoverPromise=loadSepangFlyover().then(model=>{
-    if(disposed){model.dispose();return null;}
+  // Bound a stalled network/model decode; never strand the player under black.
+  let expired=false;
+  const loading=loadSepangFlyover();
+  const deadline=new Promise((_,reject)=>{
+    const id=setTimeout(()=>{expired=true;reject(new Error('Aerial model load timed out'))},45000);
+    loading.finally(()=>clearTimeout(id)).catch(()=>{});
+  });
+  loading.then(model=>{if(expired||disposed)model.dispose()}).catch(()=>{});
+  flyoverPromise=Promise.race([loading,deadline]).then(model=>{
+    if(disposed)return null;
     flyover=model;
     flyover.resize(innerWidth,innerHeight);
     return model;
@@ -298,6 +308,7 @@ function runLoadingBar(){
 
 function playCinematic(){
   sequence='video';
+  videoStartWall=Date.now();
   cinScr.style.display='flex';
   cinScr.style.opacity='0';
   cinVid.muted=false;
@@ -331,16 +342,17 @@ function playCinematic(){
 }
 
 function beginMusicAndFlyover(){
-  music.currentTime=0;
-  music.volume=state.vol;
-  music.play().catch(()=>{
-    if(!disposed&&sequence!=='idle')soundButton.hidden=false;
-  });
   // The scene has been loading during the bar and the video. If it is still
-  // decoding, stay black rather than revealing an empty frame.
+  // decoding, explain the wait instead of showing an apparently frozen screen.
+  aerialStatus.textContent='Loading aerial view…';
+  later(()=>{if(sequence==='black')aerialStatus.hidden=false;},350);
   flyoverPromise.then(model=>{
     if(disposed)return;
+    aerialStatus.hidden=true;
     if(!model){endSequence(800);return;}
+    music.currentTime=0;
+    music.volume=state.vol;
+    music.play().catch(()=>{if(!disposed&&sequence!=='idle')soundButton.hidden=false;});
     sequence='flyover';
     hint.style.display='none';
     flyoverStart=performance.now();
@@ -362,15 +374,27 @@ function beginMusicAndFlyover(){
 function beginGridVideo(){
   if(sequence!=='flyover')return;
   sequence='gridStarting';
+  gridStartWall=Date.now();gridLastProgressWall=gridStartWall;gridLastTime=0;
   gridVid.currentTime=0;
   if(!raceFrame.getAttribute('src'))raceFrame.src='/race.html';
   gridScr.style.display='flex';
   gridScr.style.opacity='0';
   const reveal=()=>{
     if(disposed||sequence!=='gridStarting')return;
+    aerialStatus.hidden=true;
     raf(()=>{gridScr.style.opacity='1';});
     later(()=>{if(sequence==='gridStarting')sequence='gridVideo';},900);
   };
+  // Do not wait forever for a browser that never fires the first-frame callback.
+  later(()=>{if(sequence==='gridStarting'){
+    aerialStatus.textContent='Loading starting grid…';aerialStatus.hidden=false;
+    if(gridVid.readyState>=2)reveal();
+  }},5000);
+  later(()=>{if(sequence==='gridStarting'){
+    aerialStatus.hidden=true;
+    console.warn('Grid video stalled; continuing to the race');
+    beginRaceTransition();
+  }},30000);
   gridVid.play().then(()=>{
     if('requestVideoFrameCallback' in gridVid)gridVid.requestVideoFrameCallback(reveal);
     else if(gridVid.readyState>=2)reveal();
@@ -382,12 +406,30 @@ function beginGridVideo(){
   });
 }
 
+// Browsers throttle video and animation frames in background tabs. On return,
+// seek forward to wall-clock position instead of replaying a frozen sequence.
+function catchUpAfterFocus(){
+  if(document.hidden||disposed)return;
+  const video=sequence==='video'?cinVid:['gridStarting','gridVideo'].includes(sequence)?gridVid:null;
+  const started=sequence==='video'?videoStartWall:gridStartWall;
+  if(!video||!started||!Number.isFinite(video.duration))return;
+  const elapsed=Math.min(video.duration,Math.max(0,(Date.now()-started)/1000));
+  if(elapsed-video.currentTime>1.2){
+    if(video===gridVid&&elapsed>=video.duration-.2){beginRaceTransition();return;}
+    video.currentTime=Math.min(elapsed,video.duration-.05);
+  }
+  if(video.paused&&!video.ended)video.play().catch(()=>{});
+}
+listen(document,'visibilitychange',catchUpAfterFocus);
+listen(window,'focus',catchUpAfterFocus);
+listen(window,'pageshow',catchUpAfterFocus);
+
 function beginRaceTransition(){
   if(!['gridVideo','gridStarting'].includes(sequence))return;
   sequence='raceStarting';
   // Hold the final grid frame if the car/track need more time to load.
   gridVid.pause();
-  if(raceReady)revealRace();
+  if(raceReady)raceFrame.contentWindow?.postMessage({type:'prepare-race'},location.origin);
 }
 
 function revealRace(){
@@ -421,6 +463,8 @@ function exitRace(){
 }
 
 function endSequence(fadeMs){
+  if(!flyover)flyoverPromise=null; // Retry the model on the next play attempt.
+  aerialStatus.hidden=true;
   go('menu');
   menu.v.play().catch(()=>{});
   hint.style.display='';
@@ -454,14 +498,17 @@ function frame(now){
   // Once the grid film is on screen, freeze the aerial renderer entirely.
   // Rendering two WebGL scenes while decoding video caused dropped grid frames.
   if((sequence==='flyover'||(sequence==='gridStarting'&&gridScr.style.opacity==='0'))&&now-lastAerialRender>=aerialFrameMs){
+    const lastAerialRenderBefore=lastAerialRender;
     const before=performance.now();
     renderer.render(flyover.scene,flyover.camera);
     const renderMs=performance.now()-before;
     lastAerialRender=now;
-    if(sequence==='flyover'&&coarsePointer){
-      slowAerialFrames=renderMs>20?slowAerialFrames+1:Math.max(0,slowAerialFrames-1);
+    if(sequence==='flyover'){
+      // WebGL CPU time and RAF gaps catch different GPU/decoder bottlenecks.
+      const frameGap=now-lastAerialRenderBefore;
+      slowAerialFrames=renderMs>20||frameGap>65?slowAerialFrames+1:Math.max(0,slowAerialFrames-1);
       if(slowAerialFrames>=8){
-        aerialScale=Math.max(.55,Math.round((aerialScale-.1)*100)/100);
+        aerialScale=Math.max(coarsePointer?.6:.7,Math.round((aerialScale-.08)*100)/100);
         renderer.setPixelRatio(aerialScale);
         resize();
         aerialFrameMs=Math.min(50,aerialFrameMs+4);
@@ -473,11 +520,15 @@ function frame(now){
   return;
  }
  if(sequence==='gridVideo'){
+  if(gridVid.currentTime>gridLastTime+.08){gridLastTime=gridVid.currentTime;gridLastProgressWall=Date.now();}
   if(gridVid.duration&&gridVid.currentTime>=gridVid.duration-1.2)beginRaceTransition();
-  // The video covers the scene: don't render the menu behind it every frame.
-  raf(frame);return;
+  else if(Date.now()-gridLastProgressWall>20000){
+    aerialStatus.hidden=true;console.warn('Grid video stopped progressing; continuing to race');beginRaceTransition();
+  }
+  // Video composites natively: avoid a 60 fps JavaScript loop while it plays.
+  later(()=>raf(frame),200);return;
  }
- if(sequence==='video'||sequence==='black'){raf(frame);return;}
+ if(sequence==='video'||sequence==='black'){later(()=>raf(frame),200);return;}
 
  if(cur==='play'){popT=Math.min(1,popT+dt/.22);const e=1-Math.pow(1-popT,3);plays.stage.scale.setScalar(S*PSC*(.86+.14*e));dim.material.opacity=.5*e;}
  if(cur==='start')promptM.material.opacity=.55+.45*Math.sin(now/450);

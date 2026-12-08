@@ -50,6 +50,7 @@ export default function App(){
     <div id="gridscr" onContextMenu={event=>event.preventDefault()}><video id="gridvid" playsInline /></div>
     <iframe id="raceframe" title="Sepang Grand Prix race" tabIndex={0} allow="autoplay" />
     <div id="sequenceShade" />
+    <div id="aerialStatus" role="status" hidden>Loading aerial view…</div>
     <img id="sepangSponsors" src={sepangSponsors} alt="PETRONAS Sepang International Circuit partners" />
     <button id="enableSound" type="button" hidden>Tap to play music</button>
     <button id="back" type="button">Back</button>
