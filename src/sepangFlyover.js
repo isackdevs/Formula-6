@@ -11,6 +11,9 @@ export async function loadSepangFlyover(){
   const sunlight=new THREE.DirectionalLight(0xfff2da,2.4);
   sunlight.position.set(-1000,2200,1300);
   scene.add(sunlight,gltf.scene);
+  // The source file includes an untextured spare mesh that floats outside the circuit.
+  const strayMesh=gltf.scene.getObjectByName('sepangmissing');
+  if(strayMesh)strayMesh.visible=false;
 
   const bounds=new THREE.Box3().setFromObject(gltf.scene);
   const center=bounds.getCenter(new THREE.Vector3());
@@ -18,9 +21,9 @@ export async function loadSepangFlyover(){
   const radius=Math.max(size.x,size.z);
   const camera=new THREE.PerspectiveCamera(46,1,1,Math.max(12000,radius*12));
   const views=[
-    new THREE.Vector3(-0.55,1.25,1.25),
-    new THREE.Vector3(1.15,1.3,0.5),
-    new THREE.Vector3(0.45,1.3,-1.2)
+    new THREE.Vector3(-0.75,0.7,1.25),
+    new THREE.Vector3(1.15,0.62,0.55),
+    new THREE.Vector3(0.5,0.68,-1.25)
   ];
   const direction=new THREE.Vector3();
   const from=new THREE.Vector3();
@@ -39,7 +42,7 @@ export async function loadSepangFlyover(){
       const smooth=blend*blend*(3-2*blend);
       direction.copy(from).lerp(to,smooth).normalize();
       const portrait=Math.max(1,1.3/camera.aspect);
-      const distance=radius*1.33*portrait*(1-.08*within);
+      const distance=radius*1.22*portrait*(1-.06*within);
       camera.position.copy(center).addScaledVector(direction,distance);
       camera.lookAt(center);
     },

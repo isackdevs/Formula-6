@@ -307,6 +307,7 @@ function beginMusicAndFlyover(){
     if(disposed)return;
     if(!model){endSequence(800);return;}
     sequence='flyover';
+    hint.style.display='none';
     flyoverStart=performance.now();
     flyover.update(0);
     // Compile the model's materials while the black overlay still covers the canvas.
@@ -323,6 +324,7 @@ function beginMusicAndFlyover(){
 
 function endSequence(fadeMs){
   go('menu');
+  hint.style.display='';
   sequence='idle';
   music.pause();
   music.currentTime=0;
