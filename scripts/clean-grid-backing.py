@@ -18,19 +18,21 @@ try:
         if not buffer: break
         if len(buffer)!=size: raise RuntimeError('Incomplete decoded frame')
         frame=np.frombuffer(buffer,dtype=np.uint8).reshape(h,w,3).copy()
-        for top,bottom in ((0,203),(538,h)):
-            box=frame[top:bottom,585:716]
-            # The film's backdrop varies by frame. Sample its nearest clean
-            # pixels on both sides, while retaining every bright red/text pixel.
-            left=frame[top:bottom,568:581].astype(np.uint16).mean(axis=1)
-            right=frame[top:bottom,722:735].astype(np.uint16).mean(axis=1)
-            backdrop=((left+right)/2).astype(np.uint8)
-            # A title sometimes crosses the sample strips: fall back to a
-            # clear margin pixel instead of copying bright lettering into black.
-            clear_margin=frame[top:bottom,160]
-            contaminated=(np.max(left,axis=1)>30)|(np.max(right,axis=1)>30)
-            backdrop[contaminated]=clear_margin[contaminated]
-            mask=np.max(box,axis=2)<28
+        # The original marker plates are wider than the red bars. Previous
+        # cleanup sampled x722 from *inside* the dark plate and only covered
+        # x585..716, leaving a visible black rectangle on both sides. Take
+        # background samples safely outside the complete plate instead.
+        for top,bottom in ((0,235),(535,h)):
+            box=frame[top:bottom,560:755]
+            # The left sample crosses the NPC label during the lower graphic;
+            # the right strip is safely beyond both marker plates and labels.
+            backdrop=frame[top:bottom,775:805].astype(np.uint16).mean(axis=1).astype(np.uint8)
+            # Only dark plate pixels are replaced. Keep red bars, their light
+            # anti-aliasing, yellow lettering and any bright scene graphics.
+            backing=np.max(box,axis=2)<165
+            red=(box[:,:,0]>32)&(box[:,:,0]>box[:,:,1]*1.8)
+            gold=(box[:,:,0]>65)&(box[:,:,1]>45)&(box[:,:,2]<box[:,:,0]*.65)
+            mask=backing&~red&~gold
             np.copyto(box,np.broadcast_to(backdrop[:,None,:],box.shape),where=mask[:,:,None])
         writer.stdin.write(frame.tobytes());frames+=1
 finally:

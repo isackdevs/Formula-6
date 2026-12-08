@@ -10,7 +10,9 @@ const RaceAI=(()=>{
    this.distance=new Float64Array(CL.n+1);
    for(let i=0;i<CL.n;i++)this.distance[i+1]=this.distance[i]+Math.hypot(CL.x[(i+1)%CL.n]-CL.x[i],CL.z[(i+1)%CL.n]-CL.z[i]);
    this.length=this.distance[CL.n];this.difficulty='normal';
-   this.bots=BOT_SLOTS.map((slot,i)=>({id:'NPC '+(i+1),slot,s:-Math.floor((slot-1)/2)*5,speed:0,lane:slot%2? -1.8:1.8,targetLane:slot%2?-1.8:1.8,pass:0,position:null,mistake:0,mistakeCooldown:18+i*9,mistakeSide:i%2?1:-1}));
+   // Ten metres between same-lane grid rows keeps a leading Mercedes' rear
+   // out of the cockpit near plane (five metres looked like a floating orb).
+   this.bots=BOT_SLOTS.map((slot,i)=>({id:'NPC '+(i+1),slot,s:30-Math.floor((slot-1)/2)*10,speed:0,lane:slot%2? -1.8:1.8,targetLane:slot%2?-1.8:1.8,pass:0,position:null,mistake:0,mistakeCooldown:18+i*9,mistakeSide:i%2?1:-1}));
    this.parts=[];const add=(geo,material,transforms)=>{
     const mesh=new THREE.InstancedMesh(geo,material,this.bots.length*transforms.length);
     mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);
@@ -119,7 +121,7 @@ const RaceAI=(()=>{
      }
      const mesh=new THREE.InstancedMesh(geometry,source.material,count);
      mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-     scene.add(mesh);this.parts.push({mesh,transforms:[offset],shared:true,ownGeometry:geometry!==source.geometry});
+     mesh.userData.materialName=source.userData.materialName;scene.add(mesh);this.parts.push({mesh,transforms:[offset],shared:true,ownGeometry:geometry!==source.geometry});
      if(source.userData.haloPart)this.haloParts.push(mesh);
     }
    }
@@ -137,17 +139,22 @@ const RaceAI=(()=>{
     const dist=Math.hypot(pos.x-nearX,pos.z-nearZ);
     if(dist>2.6||Math.abs(pos.y-this.hl(pos.index,0)+this.Y0)>4)continue;
     collision=true;
-    const nx=(nearX-pos.x)/(dist||1),nz=(nearZ-pos.z)/(dist||1);
-    // If directly overlapping, use a consistent lateral circuit normal.
-    const ax=dist>.05?nx:-Math.cos(pos.heading),az=dist>.05?nz:Math.sin(pos.heading);
-    px=pos.x+ax*2.65;pz=pos.z+az*2.65;
-    bot.s-=Math.min(2,Math.max(0,speed-bot.speed)*dt*.45);
-    bot.speed=Math.max(0,bot.speed-Math.max(0,speed-bot.speed)*.35);
+    // Separate sideways, never teleport behind the opponent. A bounded
+    // correction each frame removes overlap without a backwards camera snap.
+    const lateralX=-Math.cos(pos.heading),lateralZ=Math.sin(pos.heading);
+    const side=(px-pos.x)*lateralX+(pz-pos.z)*lateralZ;
+    const direction=Math.sign(side)||Math.sign(bot.lane)||1;
+    const correction=Math.min(Math.max(0,2.65-dist),Math.max(.02,dt*10));
+    px+=lateralX*direction*correction;pz+=lateralZ*direction*correction;
+    // Both cars yield slightly, instead of reflecting the whole impact into
+    // the player. The NPC's natural lane steering brings it back afterward.
+    bot.lane-=direction*Math.min(.08,dt*2);
+    bot.speed=Math.max(0,bot.speed-Math.max(0,speed-bot.speed)*.025);
    }
    if(collision)this.placeAll();
    return {x:px,z:pz,collision};
   }
-  reset(){this.bots.forEach(bot=>{bot.s=-Math.floor((bot.slot-1)/2)*5;bot.speed=0;bot.lane=bot.targetLane=bot.slot%2?-1.8:1.8;bot.pass=0;bot.mistake=0;bot.mistakeCooldown=18+this.bots.indexOf(bot)*9});this.placeAll()}
+  reset(){this.bots.forEach(bot=>{bot.s=30-Math.floor((bot.slot-1)/2)*10;bot.speed=0;bot.lane=bot.targetLane=bot.slot%2?-1.8:1.8;bot.pass=0;bot.mistake=0;bot.mistakeCooldown=18+this.bots.indexOf(bot)*9});this.placeAll()}
   setDifficulty(value){if(DIFFICULTY[value])this.difficulty=value}
   dispose(scene){for(const {mesh,shared,ownGeometry} of this.parts){scene.remove(mesh);if(ownGeometry)mesh.geometry.dispose();if(!shared){mesh.geometry.dispose();mesh.material.dispose()}}}
  };

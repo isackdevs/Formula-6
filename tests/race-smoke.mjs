@@ -51,6 +51,7 @@ await new Promise(resolve=>setTimeout(resolve,500));
 assert(messages.some(m=>m.type==='race-ready'),'Track and car must finish loading');
 assert.equal(vm.runInContext('ready',context),true);
 assert.equal(vm.runInContext('ai.bots.length',context),13,'Thirteen NPC cars plus the player fill fourteen slots');
+assert.equal(vm.runInContext("ai.bots.find(bot=>bot.slot===11).s-ai.bots.find(bot=>bot.slot===14).s",context),10,'Next same-lane row starts well clear of the cockpit instead of rendering as an orb');
 assert.equal(vm.runInContext('timing.rows.size',context),14,'Tower has exactly fourteen drivers');
 assert.equal(vm.runInContext("timing.rows.get('YOU').row.children[5].textContent",context),'M',
   'Supplied-image tower shows the Mercedes marker for every driver');
@@ -59,11 +60,11 @@ assert.match(fs.readFileSync('public/race.css','utf8'),/url\('\/timing-tower\.pn
 assert.equal(vm.runInContext('ai.parts.every(part=>part.mesh.isInstancedMesh)',context),true,'NPCs share efficient instanced car geometry');
 assert(vm.runInContext('ai.parts.length',context)>20,'NPCs reuse the actual multi-part Mercedes source model');
 assert.equal(vm.runInContext('ai.parts[0].mesh.geometry === car.children[0].children[0].children[0].geometry',context),true,'NPC geometry must be shared with the player car');
-assert(vm.runInContext('ai.parts.some(part=>part.mesh.material === car.children[0].children[0].children[2].material)',context),'Mercedes NPCs must include carbon body panels, not just detached wheels');
+assert(vm.runInContext("ai.parts.some(part=>part.mesh.material === car.children[0].children[0].children.find(mesh=>mesh.userData.materialName==='mercedes_carbon3.007').material)",context),'Mercedes NPCs must include carbon body panels, not just detached wheels');
 assert.equal(vm.runInContext('carDecals.visible',context),false,
   'Cockpit camera must not project mirrored car sponsorship over the grandstand');
 assert.equal(vm.runInContext('sc.children.find(child=>child.isGroup && child!==car).children.length',context),
-  vm.runInContext('TM.groups.length-21',context),
+  vm.runInContext('TM.groups.length-22',context),
   'All branded trackside sign meshes must be omitted');
 let idleFrames=frames.length;
 for(let i=0;i<5;i++)frames.shift()(i*16);
@@ -74,6 +75,8 @@ assert.equal(vm.runInContext('rain.visible',context),true);
 assert.equal(vm.runInContext('haloMesh?.visible',context),false);
 assert(vm.runInContext('haloMast?.geometry.index.count',context)>0,'Remaining mast geometry is separated');
 assert.equal(vm.runInContext('haloMast.visible',context),false,'Halo off hides the mast too');
+assert(vm.runInContext('haloDetails.length',context)>=2,'Centre cockpit fragments are separated from body materials');
+assert.equal(vm.runInContext('haloDetails.every(mesh=>!mesh.visible)',context),true,'Halo off hides cockpit fragments as well');
 assert(vm.runInContext('ai.haloParts.length',context)>=2,'NPC halo includes both painted shell and mast');
 assert.equal(vm.runInContext('ai.haloParts.every(mesh=>!mesh.visible)',context),true,'Halo off also hides every NPC halo remnant');
 message({type:'prepare-race'});
@@ -146,10 +149,15 @@ assert.equal(vm.runInContext('gt',context),0,'Restart clears elapsed race time')
 assert.equal(vm.runInContext('ai.bots[0].speed',context),0,'Restart resets Mercedes field');
 step(400);element('pauseButton').dispatch('click');element('pauseExit').dispatch('click');
 assert(messages.some(m=>m.type==='race-exit'));
-assert.match(fs.readFileSync('public/race.js','utf8'),/if\(gt-lastCarContact>\.25\)\{v\*=\.9/,'Contact must retain most of the player speed and throttle repeated impacts');
+assert.match(fs.readFileSync('public/race.js','utf8'),/if\(gt-lastCarContact>\.25\)\{v\*=\.98/,'Contact must retain most of the player speed and throttle repeated impacts');
+const before=vm.runInContext('ai.bots[0].position',context);
 const contact=vm.runInContext('ai.contact(ai.bots[0].position.x,ai.bots[0].position.z,ai.bots[0].position.x,ai.bots[0].position.z,70,.016)',context);
 assert(contact.collision,'Player and Mercedes NPCs must physically contact');
-assert(Math.hypot(contact.x-vm.runInContext('ai.bots[0].position.x',context),contact.z-vm.runInContext('ai.bots[0].position.z',context))>=2.6,'Cars must separate instead of phasing through');
+const heading=before.heading;
+const forward=(contact.x-before.x)*Math.sin(heading)+(contact.z-before.z)*Math.cos(heading);
+assert(Math.abs(forward)<.005,'Contact resolution only slides sideways, never pushes the player back');
+assert(Math.hypot(contact.x-before.x,contact.z-before.z)<.2,'Contact resolution is incremental rather than a teleport');
+assert.doesNotMatch(fs.readFileSync('public/race.js','utf8'),/thud\(/,'Car and wall contact are silent');
 const compressed=gunzipSync(fs.readFileSync('public/race-car-lod.bin'));
 const lod=compressed.buffer.slice(compressed.byteOffset,compressed.byteOffset+compressed.byteLength);
 context.mobileLod=lod;

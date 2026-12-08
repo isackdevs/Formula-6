@@ -38,4 +38,7 @@ assert.match(engine,/video\?\.paused&&!video.ended\)video.play\(\)/,'Suspended m
 assert.doesNotMatch(settings,/#menuDifficulty:not\(\[hidden\]\)\{[^}]*background:/,'No floating panel on the Settings scene');
 assert(fs.statSync('scripts/startinggrid-source.mp4').size>1000);
 assert.notDeepEqual(fs.readFileSync('src/assets/startinggrid.mp4'),fs.readFileSync('scripts/startinggrid-source.mp4'),'Grid marker black backing is cleaned in the playback asset');
+const cleanup=fs.readFileSync('scripts/clean-grid-backing.py','utf8');
+assert.match(cleanup,/box=frame\[top:bottom,560:755\]/,'Cleanup spans the entire marker plate, not just the red bars');
+assert.match(cleanup,/775:805/,'Backdrop is sampled outside the dark plate');
 console.log('Multiplayer panel, sequence visibility, Settings placement and cleaned grid film passed.');
