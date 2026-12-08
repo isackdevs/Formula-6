@@ -8,8 +8,8 @@ android {
         applicationId 'dev.isackdevs.formula6'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
     }
     buildTypes {
         release {
@@ -18,17 +18,4 @@ android {
             signingConfig signingConfigs.debug
         }
     }
-    androidResources { noCompress += ['mp4', 'mp3', 'glb'] }
-    sourceSets.main.assets.srcDirs += ["$buildDir/generated/web-assets"]
 }
-
-tasks.register('syncWebAssets', Sync) {
-    doFirst {
-        if (!file("$rootDir/../dist/index.html").exists()) {
-            throw new GradleException('Run npm ci && npm run build before assembling the Android app.')
-        }
-    }
-    from "$rootDir/../dist"
-    into "$buildDir/generated/web-assets"
-}
-tasks.named('preBuild') { dependsOn tasks.named('syncWebAssets') }

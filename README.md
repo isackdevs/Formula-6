@@ -20,16 +20,16 @@ npm run preview
 
 ## Android WebView APK
 
-The `android/` Gradle project embeds the **same** production Vite build in an offline WebView. It serves bundled files on the private `https://appassets.androidplatform.net` origin, including HTTP byte ranges for local MP4/MP3 playback, and blocks external navigation. Long-press menus, vibration feedback, and text-selection handles are disabled in the app; desktop/mobile web styles also suppress long-press selection.
+The `android/` Gradle project is a **thin online WebView** that opens the live website at `https://formula-6.pages.dev/`. Game, videos, and circuit assets are fetched from the website, not bundled into the APK; the APK needs internet access. Website deployments update both browser and APK users without shipping another APK. Each app launch requests fresh page HTML; the website itself checks `/version.json` and displays a Refresh button for an old open session. External navigation is blocked. Long-press menus, vibration feedback, and text-selection handles are disabled in the app; desktop/mobile web styles also suppress long-press selection.
 
 With JDK 17, Android SDK Platform 35 and build-tools 35.0.0, and Gradle 8.9:
 
 ```sh
-npm ci && npm test && npm run build
+npm ci && npm test && npm run build # website validation; not bundled into the APK
 gradle -p android :app:assembleRelease
 cp android/app/build/outputs/apk/release/app-release.apk apk-release.apk
 ```
 
 The GitHub Actions **Android APK release** workflow runs these steps on `main` and uploads `apk-release.apk`. A manual run on a non-main branch with `attach-to-branch` can also attach the requested APK file directly to that branch for download. The release variant is **test-signed with the Android debug key**, so it is installable for testing but not a production/Play Store signing identity; installing an APK made on a different runner may require uninstalling the old copy first. Keep a private release keystore outside the repository before public distribution.
 
-`version.json` is generated alongside each Vite build. Active desktop/mobile sessions check for a changed build on focus and periodically; when it changes, they show “The current session is old. Refresh the page.” and a Refresh button. Offline sessions are not incorrectly labelled stale.
+`version.json` is published directly on the website alongside each Vite build. Active website sessions (desktop browser, mobile browser and online APK WebView) check for a changed build on focus and periodically; when it changes, they show “The current session is old. Refresh the page.” and a Refresh button. A network outage does not incorrectly label a session stale.
