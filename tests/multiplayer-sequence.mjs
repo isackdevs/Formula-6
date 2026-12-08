@@ -9,6 +9,11 @@ assert.match(engine,/later\(playCinematic,700\)/,'Opening film still plays in bo
 assert.match(engine,/if\(sequence==='flyover'&&elapsed>=15000\)beginGridVideo\(\)/,'Full 15-second flyover leads to the supplied grid film');
 assert.match(engine,/gridVid\.src=multiplayer\?\(gridDuel\?MULTI_GRID_DUEL:MULTI_GRID_VIDEO\):GRID_VIDEO/,'Single-player keeps its original film; multiplayer uses the derived footage or seamless two-driver clip');
 assert.match(engine,/onGridDecoded\(metadata\.mediaTime\)/,'Names are tied to decoded frames, not the requested seek time');
+assert.match(engine,/if\(coarsePointer\)later\(\(\)=>\{if\(sequence==='video'/,'The mobile race scene loads during the opening film, not over the grid');
+assert.match(engine,/gridSegments=multiplayer\?gridTimeline\(\):\[\];gridShowAt=0/,'Mobile grid clock starts on a decoded frame, not while the race scene blocks playback');
+assert.match(engine,/if\(!gridShowAt\)gridShowAt=Date\.now\(\)/,'First decoded grid frame starts its own clock');
+assert.match(engine,/function showGridFallback\(\)\{/,'Playback failure shows the supplied-film still instead of jumping straight to race');
+assert.match(engine,/const remaining=4000-\(Date\.now\(\)-gridShotShownAt\)/,'A decoded driver shot stays visible for at least four seconds');
 assert.match(engine,/\{start:33\.1,end:37\.85,slots:\[1,2\]\}/,'Grid one and two use the actual final shot of the supplied film');
 assert.match(engine,/GRID_SHOTS\.filter\(shot=>shot\.slots\[0\]<=multiplayer\.players\.length\)/,'Drivers-only skips shots of absent NPCs');
 assert.match(engine,/name\.textContent=racer\?\.name/,'Real profile display names replace baked labels');
@@ -23,8 +28,12 @@ assert.match(race,/new THREE\.InstancedMesh\(part\.mesh\.geometry,part\.mesh\.ma
 assert.match(race,/const transforms=peers\.map\(p=>/,'Remote drivers interpolate once per frame instead of once per mesh');
 assert.match(race,/if\(!touchDisplay\|\|!multiplayerConfig\|\|n-lastMobileRender>=30\)/,'Physics remains responsive while mobile render rate is bounded');
 assert(fs.statSync('src/assets/multiplayer-grid-duel.mp4').size>50000,'Two-driver clip is pre-encoded from the original film');
+assert(fs.statSync('src/assets/grid-driver-portrait.png').size>20000,'The person in the supplied film is retained');
+assert(fs.statSync('src/assets/grid-fallback.png').size>20000,'Video failure still shows the supplied grid frame');
+assert.match(css,/#gridFilmPortrait\{position:absolute;left:13\.4%/,'Portrait is placed to the right of the moving white border');
 const film=fs.readFileSync('src/assets/multiplayer-grid.mp4');
 assert(film.length>100000,'Derived source footage is present, not a procedural replacement');
 const generator=fs.readFileSync('scripts/make-multiplayer-grid.py','utf8');
 assert.match(generator,/source='src\/assets\/startinggrid\.mp4'/,'Corrected film is made from the supplied starting-grid footage');
+assert.match(generator,/lines\.append\(\(x,image\[140:720,x-2:x\+3\]\.copy\(\)\)\)/,'Both sliding border lines are restored through the full height');
 console.log('Multiplayer film contract passed: original video composition, real names and positions, independent start and Mercedes LOD.');

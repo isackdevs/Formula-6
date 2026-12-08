@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {mountFormula6} from './engine';
 import sepangSponsors from './assets/sepang-sponsors.png';
+import gridPortrait from './assets/grid-driver-portrait.png';
 import './styles.css';
 import Multiplayer from './Multiplayer';
 
@@ -48,7 +49,7 @@ export default function App(){
       </div>
     </div>
     <div id="cinscr" onContextMenu={event=>event.preventDefault()}><video id="cinvid" playsInline /></div>
-    <div id="gridscr" onContextMenu={event=>event.preventDefault()}><video id="gridvid" playsInline /><div id="multiGridIntro" hidden /><div id="gridPlayerPlate" aria-label="Your starting grid profile" hidden><strong id="gridPlayerName" /><span id="gridPlayerNumber" /></div></div>
+    <div id="gridscr" onContextMenu={event=>event.preventDefault()}><video id="gridvid" playsInline /><div id="multiGridIntro" hidden /><img id="gridFilmPortrait" src={gridPortrait} alt="" hidden /><div id="gridPlayerPlate" aria-label="Your starting grid profile" hidden><strong id="gridPlayerName" /><span id="gridPlayerNumber" /></div></div>
     <iframe id="raceframe" title="Sepang Grand Prix race" tabIndex={0} allow="autoplay" />
     <div id="sequenceShade" />
     <div id="aerialFallback" hidden aria-label="Sepang circuit aerial view" />
