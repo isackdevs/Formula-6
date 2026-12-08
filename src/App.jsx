@@ -17,7 +17,7 @@ export default function App(){
         </div>
       </div>
     </div>
-    <div id="cinscr"><video id="cinvid" playsInline /></div>
+    <div id="cinscr" onContextMenu={event=>event.preventDefault()}><video id="cinvid" playsInline /></div>
     <button id="back" type="button">Back</button>
     <div id="hint">Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.</div>
   </main>;
