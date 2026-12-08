@@ -10,7 +10,7 @@ const RaceAI=(()=>{
    this.distance=new Float64Array(CL.n+1);
    for(let i=0;i<CL.n;i++)this.distance[i+1]=this.distance[i]+Math.hypot(CL.x[(i+1)%CL.n]-CL.x[i],CL.z[(i+1)%CL.n]-CL.z[i]);
    this.length=this.distance[CL.n];this.difficulty='normal';
-   this.bots=BOT_SLOTS.map((slot,i)=>({id:'NPC '+(i+1),slot,s:-Math.floor((slot-1)/2)*5,speed:0,lane:slot%2? -1.8:1.8,targetLane:slot%2?-1.8:1.8,pass:0,position:null}));
+   this.bots=BOT_SLOTS.map((slot,i)=>({id:'NPC '+(i+1),slot,s:-Math.floor((slot-1)/2)*5,speed:0,lane:slot%2? -1.8:1.8,targetLane:slot%2?-1.8:1.8,pass:0,position:null,mistake:0,mistakeCooldown:18+i*9,mistakeSide:i%2?1:-1}));
    this.parts=[];const add=(geo,material,transforms)=>{
     const mesh=new THREE.InstancedMesh(geo,material,this.bots.length*transforms.length);
     mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);
@@ -38,19 +38,37 @@ const RaceAI=(()=>{
    if(active){
     const difficulty=DIFFICULTY[this.difficulty]||1;
     for(const [i,bot] of this.bots.entries()){
-     const point=this.sample(bot.s,bot.lane),next=this.sample(bot.s+24,bot.lane);
-     const bend=Math.abs(Math.atan2(Math.sin(next.heading-point.heading),Math.cos(next.heading-point.heading)));
-     const cornerLimit=clamp(90-bend*115,30,90);
-     const target=Math.min(cornerLimit,(64+i%5*2)*difficulty);
-     bot.speed+=clamp(target-bot.speed,-19*dt,11*dt);
+     const point=this.sample(bot.s,bot.lane),next=this.sample(bot.s+42,bot.lane),far=this.sample(bot.s+78,bot.lane);
+     const bend=Math.abs(Math.atan2(Math.sin(next.heading-point.heading),Math.cos(next.heading-point.heading)))
+       +.35*Math.abs(Math.atan2(Math.sin(far.heading-next.heading),Math.cos(far.heading-next.heading)));
+     // Brake early for a bend; the target is a velocity, not a constant
+     // progress-per-frame. Cornering difficulty changes both speed and errors.
+     const cornerLimit=clamp(75-bend*180,19,75);
+     const target=Math.min(cornerLimit,(55+i%5*2)*difficulty);
+     bot.speed+=clamp(target-bot.speed,-32*dt,10*dt);
+     bot.mistakeCooldown-=dt;
+     if(bot.mistake<=0&&bot.mistakeCooldown<=0&&bend>.14){
+      bot.mistake=4.2+i%3*.35;bot.mistakeSide=i%2?1:-1;
+      bot.mistakeCooldown=(this.difficulty==='easy'?20:32)+i%6*7;
+      bot.speed=Math.min(bot.speed,cornerLimit*.62);
+     }
+     if(bot.mistake>0){
+      bot.mistake=Math.max(0,bot.mistake-dt);
+      // Slide beyond the painted edge, slow on the runoff, then steer back.
+      const paintEdge=bot.mistakeSide>0?this.CL.hr[point.index]:this.CL.hl[point.index];
+      const runoff=bot.mistakeSide>0?this.CL.wr[point.index]:this.CL.wl[point.index];
+      const edge=bot.mistakeSide*Math.min(paintEdge+2.4,runoff-1.5);
+      bot.targetLane=bot.mistake>1.3?edge:bot.slot%2?-1.8:1.8;
+      bot.speed=Math.min(bot.speed,bot.mistake>1.3?cornerLimit*.53:cornerLimit*.72);
+     }
      // Choose an adjacent safe lane before passing a slower car. Keep a smooth
      // lateral animation, never teleport between lanes or alter the circuit.
      let ahead=null;
      for(const other of this.bots){const gap=other.s-bot.s;if(other!==bot&&gap>0&&gap<12&&Math.abs(other.lane-bot.lane)<2.3){ahead=other;break}}
-     if(ahead&&bot.speed>ahead.speed+1&&bot.pass<=0){bot.pass=3;bot.targetLane=bot.lane<0?1.85:-1.85}
-     if(bot.pass>0){bot.pass-=dt;if(bot.pass<=0)bot.targetLane=bot.slot%2?-1.8:1.8}
-     if(Math.hypot(point.x-playerX,point.z-playerZ)<5)bot.targetLane=bot.lane<0?-2.8:2.8;
-     bot.lane+=clamp(bot.targetLane-bot.lane,-1.8*dt,1.8*dt);
+     if(bot.mistake<=0&&ahead&&bot.speed>ahead.speed+1&&bot.pass<=0){bot.pass=3;bot.targetLane=bot.lane<0?1.85:-1.85}
+     if(bot.pass>0){bot.pass-=dt;if(bot.pass<=0&&bot.mistake<=0)bot.targetLane=bot.slot%2?-1.8:1.8}
+     if(bot.mistake<=0&&Math.hypot(point.x-playerX,point.z-playerZ)<5)bot.targetLane=bot.lane<0?-2.8:2.8;
+     bot.lane+=clamp(bot.targetLane-bot.lane,-(bot.mistake>0?5:1.8)*dt,(bot.mistake>0?5:1.8)*dt);
      bot.s+=Math.max(0,bot.speed)*dt;
     }
     // Keep the Mercedes field from overlapping when two cars converge on the
@@ -129,7 +147,7 @@ const RaceAI=(()=>{
    if(collision)this.placeAll();
    return {x:px,z:pz,collision};
   }
-  reset(){this.bots.forEach(bot=>{bot.s=-Math.floor((bot.slot-1)/2)*5;bot.speed=0;bot.lane=bot.targetLane=bot.slot%2?-1.8:1.8;bot.pass=0});this.placeAll()}
+  reset(){this.bots.forEach(bot=>{bot.s=-Math.floor((bot.slot-1)/2)*5;bot.speed=0;bot.lane=bot.targetLane=bot.slot%2?-1.8:1.8;bot.pass=0;bot.mistake=0;bot.mistakeCooldown=18+this.bots.indexOf(bot)*9});this.placeAll()}
   setDifficulty(value){if(DIFFICULTY[value])this.difficulty=value}
   dispose(scene){for(const {mesh,shared,ownGeometry} of this.parts){scene.remove(mesh);if(ownGeometry)mesh.geometry.dispose();if(!shared){mesh.geometry.dispose();mesh.material.dispose()}}}
  };
