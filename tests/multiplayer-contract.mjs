@@ -7,7 +7,7 @@ const css=fs.readFileSync('src/multiplayer.css','utf8');
 const grants=fs.readFileSync('supabase/migrations/20261208100911_grant_racer_table_access.sql','utf8');
 assert.match(grants,/grant select, insert, update on table public\.racer_profiles to authenticated/i);
 assert.match(grants,/grant select on table public\.racer_friends to authenticated/i);
-assert.match(jsx,/<button className="multiClose" type="button" onClick=\{\(\)=>\{setOpen\(false\);setEditing\(false\);setAdd\(false\)\}\}/);
+assert.match(jsx,/<button className="multiClose" type="button" onClick=\{\(\)=>\{setOpen\(false\);setEditing\(false\);setAdd\(false\);setConfirmFriend\(null\)\}\}/);
 assert.doesNotMatch(jsx,/(open\|\|menu&&user&&!profile)|disabled=\{!!user&&!profile\}/);
 assert.match(jsx,/sessionStorage\.getItem\(promptKey\)/);
 assert.match(css,/\.multiPanel\{[^}]*background:#6b7f5a/);
@@ -26,6 +26,19 @@ assert.equal(timingCode('Lewis Hamilton'),'HAM');
 assert.equal(timingCode('Max Verstappen'),'VER');
 assert.equal(timingCode('Yes'),'YES');
 assert.match(css,/\.friendPrompt\{[^}]*inset:0;[^}]*background:#f6ecd9/,'Add Friend uses the full cream panel');
+const lobbyClient=fs.readFileSync('src/lobbyClient.js','utf8');
+const friendMigration=fs.readFileSync('supabase/migrations/20261208120000_friend_requests.sql','utf8');
+assert.match(lobbyClient,/DEFAULT_LOBBY_URL='https:\/\/formula-6-lobbies.onrender.com'/,'Players use the deployed lobby server automatically');
+assert.doesNotMatch(jsx,/Render server URL|saveEndpoint|window\.confirm|add_racer_friend/,'No manual server setup, instant friendship, or browser confirmation');
+for(const action of ['request_racer_friend','accept_racer_friend_request','decline_racer_friend_request','cancel_racer_friend_request']){
+ assert.match(jsx,new RegExp(action),'Friend requests support '+action);
+ assert.match(friendMigration,new RegExp('function public\\.'+action),'Database enforces '+action);
+}
+assert.match(friendMigration,/revoke execute on function public\.add_racer_friend\(text\) from authenticated/,'Old instant-friend endpoint cannot bypass consent');
+assert.match(friendMigration,/requester_id = \(select auth\.uid\(\)\) or recipient_id = \(select auth\.uid\(\)\)/,'Only sender and recipient can read a request');
+assert.match(jsx,/setInterval\(check,10000\)/,'Inbox refreshes while signed in');
+assert.match(jsx,/aria-label=\{`Cancel friend request to @/,'Pending x cancels a request');
+assert.match(jsx,/className="friendConfirm" role="dialog"/,'Removal uses a styled confirmation dialog');
 const engine=fs.readFileSync('src/engine.js','utf8');
 const raceCss=fs.readFileSync('public/race.css','utf8');
 const timing=fs.readFileSync('public/race-timing.js','utf8');

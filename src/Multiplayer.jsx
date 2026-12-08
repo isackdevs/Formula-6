@@ -19,14 +19,15 @@ export const timingCode=name=>{
  return ((words.length>1?words.at(-1):letters)+'XXX').slice(0,3);
 };
 export default function Multiplayer({root}){
- const socket=useRef(null),pingTimer=useRef(null),racing=useRef(false);
+ const socket=useRef(null),pingTimer=useRef(null),racing=useRef(false),knownFriends=useRef('');
  const [retry,setRetry]=useState(0);
- const [endpoint,setEndpoint]=useState(configuredLobbyUrl),[savedEndpoint,setSavedEndpoint]=useState(configuredLobbyUrl),[connected,setConnected]=useState(false),[lobby,setLobby]=useState(null),[online,setOnline]=useState([]),[invite,setInvite]=useState(null),[joinCode,setJoinCode]=useState(''),[view,setView]=useState('home');
+ const [connected,setConnected]=useState(false),[lobby,setLobby]=useState(null),[online,setOnline]=useState([]),[invite,setInvite]=useState(null),[joinCode,setJoinCode]=useState(''),[view,setView]=useState('home');
+ const [incoming,setIncoming]=useState([]),[outgoing,setOutgoing]=useState([]),[confirmFriend,setConfirmFriend]=useState(null);
  const [open,setOpen]=useState(false),[menu,setMenu]=useState(false),[user,setUser]=useState(null),[profile,setProfile]=useState(null),[friends,setFriends]=useState([]),[editing,setEditing]=useState(false),[form,setForm]=useState(blank),[picture,setPicture]=useState(null),[add,setAdd]=useState(false),[friendName,setFriendName]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  useEffect(()=>{
   const popup=()=>{setOpen(true);setEditing(!profile);setMessage('')};
   const screen=e=>{setMenu(e.detail==='menu');if(e.detail!=='play')setOpen(false)};
-  const escape=e=>{if(e.key==='Escape'){setOpen(false);setAdd(false);setEditing(false)}};
+  const escape=e=>{if(e.key==='Escape'){setOpen(false);setAdd(false);setEditing(false);setConfirmFriend(null)}};
   const authReturn=()=>setBusy(false);
   root.current.addEventListener('f6-multiplayer',popup);root.current.addEventListener('f6-screen',screen);window.addEventListener('keydown',escape);window.addEventListener('f6-auth-return',authReturn);
   const {data:{subscription}}=client.auth.onAuthStateChange((_event,session)=>{setUser(session?.user||null)});
@@ -34,7 +35,7 @@ export default function Multiplayer({root}){
   return()=>{root.current?.removeEventListener('f6-multiplayer',popup);root.current?.removeEventListener('f6-screen',screen);window.removeEventListener('keydown',escape);window.removeEventListener('f6-auth-return',authReturn);subscription.unsubscribe()};
  },[root,profile]);
  useEffect(()=>{
-  if(!user){setProfile(null);setFriends([]);setEditing(false);return}
+  if(!user){setProfile(null);setFriends([]);setIncoming([]);setOutgoing([]);knownFriends.current='';setEditing(false);return}
   let current=true;
   async function load(){const {data,error}=await client.from('racer_profiles').select('*').eq('id',user.id).maybeSingle();if(!current)return;
    if(error){setMessage('Could not load profile: '+error.message);return}setProfile(data);if(!data){setEditing(true);const promptKey='f6-profile-prompted-'+user.id;try{if(!sessionStorage.getItem(promptKey)){sessionStorage.setItem(promptKey,'1');setOpen(true)}}catch{/* Private browsing can disable session storage; setup remains in the title menu. */}}else setForm(data);
@@ -42,16 +43,17 @@ export default function Multiplayer({root}){
    if(current){if(friendError)setMessage(friendError.message);setFriends(links||[])}
   }load();return()=>{current=false};
  },[user]);
- const send=message=>{if(socket.current?.readyState===WebSocket.OPEN){socket.current.send(JSON.stringify(message));return true}setMessage('Lobby server is not connected. Enter its Render URL and connect.');return false};
+ const send=message=>{if(socket.current?.readyState===WebSocket.OPEN){socket.current.send(JSON.stringify(message));return true}setMessage('Multiplayer is connecting. If it takes too long, tap Try Again.');return false};
  useEffect(()=>{
-  if(!user||!profile||!savedEndpoint)return;
+  if(!user||!profile)return;
   let ws,stopped=false;
-  try{ws=new WebSocket(socketUrl(savedEndpoint))}catch(e){setMessage(e.message);return}
+  try{ws=new WebSocket(socketUrl(configuredLobbyUrl()))}catch(e){setMessage(e.message);return}
   socket.current=ws;
   ws.onopen=async()=>{
-   const {data:{session}}=await client.auth.getSession();
-   if(!session?.access_token){ws.close();setMessage('Sign in again to join a lobby.');return}
-   ws.send(JSON.stringify({type:'auth',token:session.access_token}));
+   try{const {data:{session},error}=await client.auth.getSession();
+    if(error||!session?.access_token){ws.close();setMessage('Sign in again to join a lobby.');return}
+    if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'auth',token:session.access_token}));
+   }catch{ws.close();setMessage('Sign in again to join a lobby.')}
   };
   ws.onmessage=event=>{
    let m;try{m=JSON.parse(event.data)}catch{return}
@@ -71,17 +73,41 @@ export default function Multiplayer({root}){
    else if(m.type==='race_ended'){racing.current=false;setLobby(null);setMessage(m.reason);root.current?.dispatchEvent(new Event('f6-multi-ended'))}
    else if(m.type==='error'||m.type==='notice')setMessage(m.message);
   };
-  ws.onerror=()=>setMessage('Could not connect to the lobby server. Check its Render URL and status.');
-  ws.onclose=()=>{clearInterval(pingTimer.current);if(!stopped){setConnected(false);setOnline([]);setLobby(null);setMessage('Lobby server disconnected. Reconnect to play.');if(racing.current){racing.current=false;root.current?.dispatchEvent(new Event('f6-multi-ended'))}}};
+  ws.onerror=()=>setMessage('Multiplayer is temporarily unavailable. Tap Try Again in a moment.');
+  ws.onclose=()=>{clearInterval(pingTimer.current);if(!stopped){setConnected(false);setOnline([]);setLobby(null);setMessage('Multiplayer disconnected. Tap Try Again.');if(racing.current){racing.current=false;root.current?.dispatchEvent(new Event('f6-multi-ended'))}}};
   const raceState=e=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'state',position:e.detail.position,npcs:e.detail.npcs}))};
   const leaveRace=()=>{racing.current=false;if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'leave'}))};
   root.current?.addEventListener('f6-race-state',raceState);root.current?.addEventListener('f6-multi-leave',leaveRace);
   return()=>{stopped=true;clearInterval(pingTimer.current);root.current?.removeEventListener('f6-race-state',raceState);root.current?.removeEventListener('f6-multi-leave',leaveRace);ws.close();if(socket.current===ws)socket.current=null;setConnected(false)};
- },[user?.id,profile?.id,savedEndpoint,retry,root]);
- const saveEndpoint=()=>{try{socketUrl(endpoint);localStorage.setItem('f6-lobby-url',endpoint.trim());setSavedEndpoint(endpoint.trim());setRetry(n=>n+1);setMessage('Connecting to lobby server…')}catch(e){setMessage(e.message)}};
+ },[user?.id,profile?.id,retry,root]);
+ const reconnect=()=>{setMessage('Connecting to multiplayer…');setRetry(n=>n+1)};
  const enterLobby=kind=>{if(!profile){setEditing(true);setMessage('Complete your profile first.');return}setView(kind);setMessage('')};
- const refreshFriends=async()=>{const {data,error}=await client.from('racer_friends').select('friend_id,racer_profiles!racer_friends_friend_id_fkey(username,display_name,avatar_url)').eq('user_id',user.id);if(error)throw error;setFriends(data||[]);socket.current?.send(JSON.stringify({type:'refresh_friends'}))};
- const removeFriend=async id=>{if(!window.confirm('Remove this friend for both racers?'))return;try{const {error}=await client.rpc('remove_racer_friend',{target_friend:id});if(error)throw error;await refreshFriends();setMessage('Friend removed.')}catch(error){setMessage(error.message)}};
+ const refreshSocial=async()=>{
+  if(!user?.id)return;
+  const [links,received,sent]=await Promise.all([
+   client.from('racer_friends').select('friend_id,racer_profiles!racer_friends_friend_id_fkey(username,display_name,avatar_url)').eq('user_id',user.id),
+   client.from('racer_friend_requests').select('requester_id,racer_profiles!racer_friend_requests_requester_id_fkey(username,display_name,avatar_url)').eq('recipient_id',user.id),
+   client.from('racer_friend_requests').select('recipient_id,racer_profiles!racer_friend_requests_recipient_id_fkey(username,display_name,avatar_url)').eq('requester_id',user.id)
+  ]);
+  for(const result of [links,received,sent])if(result.error)throw result.error;
+  const ids=(links.data||[]).map(row=>row.friend_id).sort().join(',');
+  setFriends(links.data||[]);setIncoming(received.data||[]);setOutgoing(sent.data||[]);
+  if(ids!==knownFriends.current){knownFriends.current=ids;if(socket.current?.readyState===WebSocket.OPEN)socket.current.send(JSON.stringify({type:'refresh_friends'}))}
+ };
+ useEffect(()=>{
+  if(!user?.id||!profile?.id)return;
+  let active=true,busy=false;
+  const check=async()=>{if(busy)return;busy=true;try{await refreshSocial()}catch(error){if(active)setMessage('Could not refresh friend requests: '+error.message)}finally{busy=false}};
+  check();const timer=setInterval(check,10000);
+  return()=>{active=false;clearInterval(timer)};
+ },[user?.id,profile?.id]);
+ const friendAction=async(name,args,success)=>{setBusy(true);setMessage('');try{
+  const {error}=await client.rpc(name,args);if(error)throw error;
+  await refreshSocial();setMessage(success);
+ }catch(error){setMessage(error.message||'Friend request failed.')}finally{setBusy(false)}};
+ const removeFriend=async()=>{if(!confirmFriend)return;const person=confirmFriend;setConfirmFriend(null);
+  await friendAction('remove_racer_friend',{target_friend:person.id},`@${person.username} removed from friends.`);
+ };
  useEffect(()=>{root.current?.dispatchEvent(new CustomEvent('f6-profile',{detail:profile?.display_name?{code:timingCode(profile.display_name),name:profile.display_name,number:profile.racing_number}:null}))},[profile,root]);
  const signIn=async()=>{setBusy(true);setMessage('');try{
   const inApp=new URLSearchParams(location.search).has('f6_android_app');
@@ -101,8 +127,8 @@ export default function Multiplayer({root}){
   const {data,error}=await client.from('racer_profiles').upsert(value).select().single();if(error)throw error;
   setProfile(data);setEditing(false);setPicture(null);setMessage('Profile saved.');
  }catch(err){setMessage(err.message)}finally{setBusy(false)}};
- const addFriend=async e=>{e.preventDefault();setBusy(true);setMessage('');try{const {error}=await client.rpc('add_racer_friend',{target_username:friendName.trim().replace(/^@/,'')});if(error)throw error;
-  await refreshFriends();setAdd(false);setFriendName('');setMessage('Friend added.');
+ const addFriend=async e=>{e.preventDefault();setBusy(true);setMessage('');try{const {error}=await client.rpc('request_racer_friend',{target_username:friendName.trim().replace(/^@/,'')});if(error)throw error;
+  await refreshSocial();setAdd(false);setFriendName('');setView('requests');setMessage('Friend request sent. They can accept it in Multiplayer.');
  }catch(err){setMessage(err.message)}finally{setBusy(false)}};
  const logout=async()=>{if(lobby)send({type:'leave'});const {error}=await client.auth.signOut();if(error)setMessage(error.message);else{setOpen(false);setMessage('')}};
  const profileForm=<form className="profileForm" onSubmit={save}>
@@ -114,8 +140,8 @@ export default function Multiplayer({root}){
   <div className="profileActions"><button disabled={busy} type="submit">SAVE PROFILE</button>{profile&&<button type="button" onClick={()=>setEditing(false)}>CANCEL</button>}</div>
  </form>;
  return <>
-  {menu&&user&&<div className="titleProfile"><span>{profile?`@${profile.username} · #${profile.racing_number}`:'PROFILE SETUP AVAILABLE'}</span><button onClick={()=>{setOpen(true);setEditing(true)}}>{profile?'EDIT PROFILE':'SET UP PROFILE'}</button><button onClick={logout}>LOG OUT</button></div>}
-  {open&&<div className="multiBackdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget){setOpen(false);setEditing(false);setAdd(false)}}}>
+  {menu&&user&&<div className="titleProfile"><span>{profile?`@${profile.username} · #${profile.racing_number}`:'PROFILE SETUP AVAILABLE'}</span><button onClick={()=>{setOpen(true);setEditing(true)}}>{profile?'EDIT PROFILE':'SET UP PROFILE'}</button>{profile&&incoming.length>0&&<button className="requestBadge" onClick={()=>{setOpen(true);setEditing(false);setView('requests')}}>FRIEND REQUESTS · {incoming.length}</button>}<button onClick={logout}>LOG OUT</button></div>}
+  {open&&<div className="multiBackdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget){setConfirmFriend(null);setOpen(false);setEditing(false);setAdd(false)}}}>
    <section className="multiPanel" role="dialog" aria-modal="true" aria-label="Multiplayer">
     <div className="multiSurface">
     {editing&&user?<div className="multiOverlay">{profileForm}</div>:<>
@@ -123,13 +149,24 @@ export default function Multiplayer({root}){
      {!user?<><button className="imageHit signLeft" onClick={signIn} disabled={busy} aria-label="Sign in with Google for multiplayer"/><button className="imageHit signRight" onClick={signIn} disabled={busy} aria-label="Sign in with Google for friends"/></>:<>
       <button className="imageHit createLobby" onClick={()=>enterLobby('create')} aria-label="Create lobby" />
       <button className="imageHit joinLobby" onClick={()=>enterLobby('join')} aria-label="Join lobby" />
-      {friends.length>0&&<div className="friendScroll" aria-label="Friends list">{friends.map(({friend_id,racer_profiles:f})=><div className="friendRow" key={friend_id}>{f?.avatar_url?<img src={f.avatar_url} alt=""/>:<span className="friendAvatar"/>}<strong>@{f?.username} <small className={online.includes(friend_id)?'online':'offline'}>{online.includes(friend_id)?'ONLINE':'OFFLINE'}</small></strong><button className="friendRemove" onClick={()=>removeFriend(friend_id)} aria-label={`Remove @${f?.username}`}>×</button></div>)}</div>}
+      {friends.length>0&&<div className="friendScroll" aria-label="Friends list">{friends.map(({friend_id,racer_profiles:f})=><div className="friendRow" key={friend_id}>{f?.avatar_url?<img src={f.avatar_url} alt=""/>:<span className="friendAvatar"/>}<strong>@{f?.username} <small className={online.includes(friend_id)?'online':'offline'}>{online.includes(friend_id)?'ONLINE':'OFFLINE'}</small></strong><button className="friendRemove" onClick={()=>setConfirmFriend({id:friend_id,username:f?.username})} aria-label={`Remove friend @${f?.username}`}>×</button></div>)}</div>}
       <button className="imageHit addFriend" onClick={()=>setAdd(true)} aria-label="Add friends" />
+      <button className="requestInboxButton" onClick={()=>setView('requests')}>FRIEND REQUESTS {incoming.length>0?`(${incoming.length})`:''}{outgoing.length>0?` · ${outgoing.length} SENT`:''}</button>
      </>}
     </>}
     {user&&view!=='home'&&!editing&&<div className="lobbyOverlay">
-      <h2>{view==='room'?'F6 LOBBY':view==='join'?'JOIN LOBBY':'CREATE LOBBY'}</h2>
-      {!connected&&<div className="lobbySetup"><label>Render server URL <input value={endpoint} onChange={e=>setEndpoint(e.target.value)} placeholder="https://your-f6-server.onrender.com" /></label><button onClick={saveEndpoint}>CONNECT</button></div>}
+      <h2>{view==='requests'?'FRIEND REQUESTS':view==='room'?'F6 LOBBY':view==='join'?'JOIN LOBBY':'CREATE LOBBY'}</h2>
+      {!connected&&view!=='requests'&&<div className="lobbySetup"><p>Connecting to multiplayer…</p><button onClick={reconnect}>TRY AGAIN</button></div>}
+      {view==='requests'&&<div className="requestLists">
+       <h3>RECEIVED {incoming.length>0&&`(${incoming.length})`}</h3>
+       {incoming.length===0&&<p>No new friend requests.</p>}
+       {incoming.map(({requester_id,racer_profiles:f})=><div className="requestRow" key={requester_id}><strong>@{f?.username||'Racer'}</strong><span>sent you a friend request</span><button disabled={busy} onClick={()=>friendAction('accept_racer_friend_request',{requester:requester_id},`You and @${f?.username} are now friends.`)}>ACCEPT</button><button className="quietAction" disabled={busy} onClick={()=>friendAction('decline_racer_friend_request',{requester:requester_id},'Friend request declined.')}>DECLINE</button></div>)}
+       <h3>SENT {outgoing.length>0&&`(${outgoing.length})`}</h3>
+       {outgoing.length===0&&<p>No requests waiting for a reply.</p>}
+       {outgoing.map(({recipient_id,racer_profiles:f})=><div className="requestRow" key={recipient_id}><strong>@{f?.username||'Racer'}</strong><span>waiting for acceptance</span><button className="requestCancel" title="Cancel friend request" aria-label={`Cancel friend request to @${f?.username}`} disabled={busy} onClick={()=>friendAction('cancel_racer_friend_request',{recipient:recipient_id},'Friend request cancelled.')}>× <small>CANCEL REQUEST</small></button></div>)}
+       <h3>FRIENDS ({friends.length})</h3>
+       {friends.map(({friend_id,racer_profiles:f})=><div className="requestRow" key={friend_id}><strong>@{f?.username||'Racer'}</strong><span>{online.includes(friend_id)?'● ONLINE':'○ OFFLINE'}</span><button className="quietAction" aria-label={`Remove friend @${f?.username}`} onClick={()=>setConfirmFriend({id:friend_id,username:f?.username})}>REMOVE</button></div>)}
+      </div>}
       {connected&&view==='create'&&<button onClick={()=>send({type:'create'})}>CREATE SIX-LETTER CODE</button>}
       {connected&&view==='join'&&<form onSubmit={e=>{e.preventDefault();send({type:'join',code:joinCode})}}><label>Six-letter code <input maxLength={6} pattern="[A-Za-z]{6}" required value={joinCode} onChange={e=>setJoinCode(e.target.value.toUpperCase())} placeholder="ABCDEF" /></label><button>JOIN</button></form>}
       {view==='room'&&lobby&&<><p className="lobbyCode">CODE: <strong>{lobby.code}</strong> <button onClick={()=>navigator.clipboard?.writeText(lobby.code)}>COPY</button></p>
@@ -140,13 +177,14 @@ export default function Multiplayer({root}){
         <h3>INVITE ONLINE FRIENDS</h3><div className="lobbyInvites">{friends.map(({friend_id,racer_profiles:f})=><button key={friend_id} disabled={!online.includes(friend_id)||lobby.players.some(p=>p.id===friend_id)} onClick={()=>send({type:'invite',friend:friend_id})}>@{f?.username} · {online.includes(friend_id)?'INVITE':'OFFLINE'}</button>)}</div>
         {lobby.host===user.id&&<button className="lobbyStart" disabled={lobby.players.length<2} onClick={()=>send({type:'start'})}>START RACE {lobby.players.length<2?'(NEED 2 PLAYERS)':''}</button>}</>}
        <button onClick={()=>send({type:'leave'})}>LEAVE LOBBY</button></>}
-      {view!=='room'&&<button onClick={()=>setView('home')}>BACK</button>}
+      {view!=='room'&&<button onClick={()=>setView(lobby?'room':'home')}>BACK</button>}
     </div>}
     {invite&&<div className="invitePrompt"><strong>{invite.from} invited you to lobby {invite.code}</strong><button onClick={()=>{if(lobby)send({type:'leave'});send({type:'join',code:invite.code});setInvite(null)}}>JOIN</button><button onClick={()=>setInvite(null)}>DECLINE</button></div>}
-    {add&&<form className="friendPrompt" onSubmit={addFriend}><label htmlFor="friendUsername">ADD FRIEND BY USERNAME</label><input id="friendUsername" autoFocus required value={friendName} onChange={e=>setFriendName(e.target.value)} placeholder="@username"/><button disabled={busy}>ADD</button><button type="button" onClick={()=>setAdd(false)}>CANCEL</button></form>}
+    {add&&<form className="friendPrompt" onSubmit={addFriend}><label htmlFor="friendUsername">SEND FRIEND REQUEST BY USERNAME</label><input id="friendUsername" autoFocus required value={friendName} onChange={e=>setFriendName(e.target.value)} placeholder="@username"/><button disabled={busy}>SEND REQUEST</button><button type="button" onClick={()=>setAdd(false)}>CANCEL</button></form>}
+    {confirmFriend&&<div className="friendConfirm" role="dialog" aria-modal="true" aria-label="Remove friend"><div className="friendConfirmCard"><span className="confirmIcon">✕</span><h2>Remove @{confirmFriend.username}?</h2><p>You will both disappear from each other's friends lists. You can send a new request later.</p><div><button onClick={()=>setConfirmFriend(null)}>KEEP FRIEND</button><button className="confirmRemove" disabled={busy} onClick={removeFriend}>REMOVE FRIEND</button></div></div></div>}
     {message&&<div className="multiMessage" role="status">{message}</div>}
     </div>
-    <button className="multiClose" type="button" onClick={()=>{setOpen(false);setEditing(false);setAdd(false)}} aria-label="Close multiplayer">×</button>
+    <button className="multiClose" type="button" onClick={()=>{setOpen(false);setEditing(false);setAdd(false);setConfirmFriend(null)}} aria-label="Close multiplayer">×</button>
    </section>
   </div>}
  </>;
