@@ -2,13 +2,12 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import sepangUrl from './assets/sepang.glb?url';
 import grassUrl from './assets/sepang-grass.png';
-import surroundingsUrl from './assets/sepang-surroundings.jpg';
 
 // Load the actual Sepang model supplied for this project, not a generated circuit.
 export async function loadSepangFlyover(){
   const gltf=await new GLTFLoader().loadAsync(sepangUrl);
   const scene=new THREE.Scene();
-  scene.background=new THREE.Color(0xaac4cf);
+  scene.background=new THREE.Color(0x62675e);
   scene.add(new THREE.HemisphereLight(0xdde9ea,0x536b4c,1.35));
   const sunlight=new THREE.DirectionalLight(0xffefdb,1.25);
   sunlight.position.set(-1000,2200,1300);
@@ -36,11 +35,8 @@ export async function loadSepangFlyover(){
   });
 
   const bounds=new THREE.Box3().setFromObject(gltf.scene);
-  const grassTexture=await new THREE.TextureLoader().loadAsync(surroundingsUrl);
-  grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;
-  grassTexture.repeat.set(24,24);
-  grassTexture.encoding=THREE.sRGBEncoding;
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshLambertMaterial({map:grassTexture}));
+  // If a model edge enters a shot, it no longer reveals a huge green lawn.
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshLambertMaterial({color:0x62675e}));
   ground.rotation.x=-Math.PI/2;
   ground.position.y=terrain?new THREE.Box3().setFromObject(terrain).min.y-3:bounds.min.y-3;
   scene.add(ground);
@@ -49,7 +45,7 @@ export async function loadSepangFlyover(){
   const radius=Math.max(size.x,size.z);
   // Frame the circuit itself, not the exported terrain tile and empty surroundings.
   // The tighter field of view intentionally lets the outer map edges crop away.
-  const camera=new THREE.PerspectiveCamera(28,1,1,Math.max(12000,radius*12));
+  const camera=new THREE.PerspectiveCamera(16,1,1,Math.max(12000,radius*12));
   const views=[
     new THREE.Vector3(-0.75,0.7,1.25),
     new THREE.Vector3(1.15,0.62,0.55),
@@ -72,14 +68,13 @@ export async function loadSepangFlyover(){
       const smooth=blend*blend*(3-2*blend);
       direction.copy(from).lerp(to,smooth).normalize();
       const portrait=Math.max(1,1.3/camera.aspect);
-      const distance=radius*.72*portrait*(1-.04*within);
+      const distance=radius*.55*portrait*(1-.03*within);
       camera.position.copy(center).addScaledVector(direction,distance);
       camera.lookAt(center);
     },
     dispose(){
       ground.geometry.dispose();
       ground.material.dispose();
-      grassTexture.dispose();
       gltf.scene.traverse(obj=>{
         obj.geometry?.dispose();
         const materials=Array.isArray(obj.material)?obj.material:[obj.material];
