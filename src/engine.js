@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {loadSepangFlyover} from './sepangFlyover';
 import START_MUSIC from '../startinggrid.mp3';
+import GRID_VIDEO from './assets/startinggrid.mp4';
 import OPEN_IMG from './assets/opening.jpg';
 import START_TITLE from './assets/start-title.png';
 import OPEN_VID from './assets/opening.mp4';
@@ -163,7 +164,7 @@ menu.stage.visible=false;hint.style.display='none';
 listen(menu.v,'ended',()=>{});
 
 let S=1,mx=-1e4,my=-1e4,sel=-1,kbd=false,par=0,drag=false;
-let flyover=null,flyoverPromise=null,flyoverStart=0,sequence='idle';
+let flyover=null,flyoverPromise=null,flyoverStart=0,returnStart=0,sequence='idle';
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);
  cam.left=-w/2;cam.right=w/2;cam.top=h/2;cam.bottom=-h/2;cam.updateProjectionMatrix();
  S=Math.min(w/VW,h/VH)*1.02;[menu,sett].forEach(s=>s.stage.scale.setScalar(S));plays.stage.scale.setScalar(S*PSC);startG.scale.setScalar(S);dim.scale.set(w,h,1);bgU.res.value.set(w,h);flyover?.resize(w,h);}
@@ -196,7 +197,7 @@ listen(window,'keydown',e=>{if(cur==='start'){if(!['Shift','Control','Alt','Meta
 
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// --- Loading, cinematic, black hold and 3-angle Sepang flyover ---
+// --- Loading, cinematic, flyovers and starting-grid video ---
 const loadScr=root.querySelector('#loadscr');
 const loadImg=root.querySelector('#loadimg');
 const loadProgress=root.querySelector('#loadprogress');
@@ -205,6 +206,8 @@ const loadLbl=root.querySelector('#loadlbl');
 const loadPct=root.querySelector('#loadpct');
 const cinScr=root.querySelector('#cinscr');
 const cinVid=root.querySelector('#cinvid');
+const gridScr=root.querySelector('#gridscr');
+const gridVid=root.querySelector('#gridvid');
 const shade=root.querySelector('#sequenceShade');
 const sponsors=root.querySelector('#sepangSponsors');
 const soundButton=root.querySelector('#enableSound');
@@ -212,6 +215,10 @@ const music=new Audio(START_MUSIC);
 music.preload='auto';
 loadImg.src=OPEN_IMG;
 cinVid.src=OPEN_VID;
+gridVid.src=GRID_VIDEO;
+gridVid.muted=true; // The uninterrupted startinggrid.mp3 is the only soundtrack.
+gridVid.preload='auto';
+listen(gridVid,'ended',()=>{if(sequence==='gridVideo')beginReturnFlyover();});
 listen(soundButton,'click',()=>{
   music.play().then(()=>{soundButton.hidden=true;}).catch(()=>{});
 });
@@ -301,7 +308,7 @@ function beginMusicAndFlyover(){
   music.currentTime=0;
   music.volume=state.vol;
   music.play().catch(()=>{
-    if(!disposed&&(sequence==='black'||sequence==='flyover'))soundButton.hidden=false;
+    if(!disposed&&sequence!=='idle')soundButton.hidden=false;
   });
   // The scene has been loading during the bar and the video. If it is still
   // decoding, stay black rather than revealing an empty frame.
@@ -321,18 +328,44 @@ function beginMusicAndFlyover(){
     });
     // Show the supplied sponsor artwork at the bottom for ten seconds.
     later(()=>{sponsors.style.opacity='0';},10000);
-    later(()=>{
-      shade.style.opacity='1';
-      shade.style.transition='opacity 1s ease';
-    },14000);
-    later(()=>{endSequence(1000);},15000);
   });
+}
+
+// Keep rendering the track beneath the transparent video layer until the
+// first decoded frame is actually playing. This prevents a black flash on load.
+function beginGridVideo(){
+  if(sequence!=='flyover')return;
+  sequence='gridStarting';
+  gridVid.currentTime=0;
+  gridScr.style.display='flex';
+  gridScr.style.opacity='0';
+  const reveal=()=>{
+    if(disposed||sequence!=='gridStarting')return;
+    raf(()=>{gridScr.style.opacity='1';});
+    later(()=>{if(sequence==='gridStarting')sequence='gridVideo';},900);
+  };
+  gridVid.play().then(reveal).catch(error=>{
+    console.error('Starting-grid video could not play',error);
+    gridScr.style.display='none';
+    beginReturnFlyover();
+  });
+}
+
+function beginReturnFlyover(){
+  if(!['gridVideo','gridStarting'].includes(sequence))return;
+  sequence='returnFlyover';
+  returnStart=performance.now();
+  flyover.update(5);
+  gridScr.style.opacity='0';
+  later(()=>{gridVid.pause();gridScr.style.display='none';},1000);
 }
 
 function endSequence(fadeMs){
   go('menu');
   hint.style.display='';
   sponsors.style.opacity='0';
+  gridVid.pause();
+  gridScr.style.display='none';
   sequence='idle';
   music.pause();
   music.currentTime=0;
@@ -348,15 +381,32 @@ function frame(now){
  if(disposed)return;
  const dt=Math.min((now-last)/1000,.05);last=now;
  bgU.t.value+=dt;bgU.px.value+=(par-bgU.px.value)*.05;
- if(sequence==='flyover'){
-  const elapsed=now-flyoverStart;
-  flyover.update(elapsed/1000);
-  // Match the final visual fade with an audio fade into the menu.
-  music.volume=state.vol*Math.max(0,Math.min(1,(15000-elapsed)/1000));
+ if(sequence==='flyover'||sequence==='gridStarting'||sequence==='returnFlyover'){
+  if(sequence==='returnFlyover'){
+    const elapsed=now-returnStart;
+    flyover.update(5+elapsed/1000);
+    const remaining=5000-elapsed;
+    music.volume=state.vol*Math.max(0,Math.min(1,remaining/1200));
+    if(remaining<=1200&&shade.style.opacity!=='1'){
+      shade.style.display='block';
+      shade.classList.add('active');
+      shade.style.transition='opacity 1.2s ease';
+      shade.style.opacity='1';
+    }
+    if(remaining<=0){endSequence(900);raf(frame);return;}
+  }else{
+    const elapsed=now-flyoverStart;
+    flyover.update(elapsed/1000);
+    if(sequence==='flyover'&&elapsed>=15000)beginGridVideo();
+  }
   renderer.render(flyover.scene,flyover.camera);
   raf(frame);
   return;
  }
+ if(sequence==='gridVideo'&&gridVid.duration&&gridVid.currentTime>=gridVid.duration-1.2){
+   beginReturnFlyover();
+ }
+
  if(cur==='play'){popT=Math.min(1,popT+dt/.22);const e=1-Math.pow(1-popT,3);plays.stage.scale.setScalar(S*PSC*(.86+.14*e));dim.material.opacity=.5*e;}
  if(cur==='start')promptM.material.opacity=.55+.45*Math.sin(now/450);
  if(state.vol!==lastV){lastV=state.vol;[menu.v,sett.v,plays.v].forEach(v=>v.volume=state.vol);}
@@ -393,7 +443,7 @@ raf(frame);
     disposed=true;
     listeners.forEach(off=>off());
     timers.forEach(clearTimeout);
-    [menu.v,sett.v,plays.v,cinVid].forEach(v=>{v.pause();v.removeAttribute('src');v.load();});
+    [menu.v,sett.v,plays.v,cinVid,gridVid].forEach(v=>{v.pause();v.removeAttribute('src');v.load();});
     music.pause();
     music.removeAttribute('src');
     flyover?.dispose();
