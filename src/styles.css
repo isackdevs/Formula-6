@@ -1,7 +1,7 @@
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#cfdcd2}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#cfdcd2}}
 :root[data-theme="dark"]{--bg:#cfdcd2}
-html,body,#root,#root main{margin:0;width:100%;height:100%;background:var(--bg);overflow:hidden}
+html,body,#root,#root main{margin:0;width:100%;height:100%;background:var(--bg);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #back{display:none;position:fixed;left:calc(14px + env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));font:700 15px/1 "Trebuchet MS",system-ui,sans-serif;padding:10px 20px;color:#111;background:#ffe600;border:4px solid #c4161c;border-radius:6px;cursor:pointer}
 #back:hover,#back:focus-visible{outline:4px solid #ffd400;outline-offset:3px}
@@ -30,3 +30,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #loadtrack{height:10px;overflow:hidden;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.45);border-radius:999px;box-shadow:inset 0 1px 4px rgba(0,0,0,.22)}
 #loadbar{height:100%;width:0%;background:linear-gradient(180deg,#fff 0%,#f5faff 48%,#cfdfeb 100%);border-radius:999px;box-shadow:0 0 15px rgba(255,255,255,.8),inset 0 1px 0 #fff;transition:none}
 #loadpct{font:500 14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:rgba(255,255,255,.82);margin-top:10px}
+#oldSession{position:fixed;inset:0;z-index:999;background:rgba(2,7,12,.9);display:grid;place-items:center;padding:24px;text-align:center;color:#fff;font:600 clamp(17px,3vw,24px)/1.4 system-ui,sans-serif}
+#oldSession>div{width:min(440px,100%);padding:30px;background:#131d29;border:1px solid #738b9b;border-top:5px solid #e10600;box-shadow:0 15px 45px #0008}
+#oldSession button{border:0;background:#e10600;color:#fff;border-radius:5px;padding:12px 24px;font:800 16px system-ui,sans-serif;cursor:pointer;min-height:48px}
+#oldSession button:focus-visible{outline:3px solid #fff;outline-offset:3px}

@@ -27,7 +27,7 @@ function element(id){
 const buttons=Array.from({length:3},(_,i)=>Object.assign(element(`weather${i}`),{dataset:{weather:String(i)}}));
 const drives=['a','d','s','w'].map(k=>Object.assign(element(`drive${k}`),{dataset:{drive:k}}));
 const listeners={},messages=[],frames=[];
-const document={hidden:false,getElementById:element,
+const document={hidden:false,getElementById:element,addEventListener(){},
   createElement:()=>({width:200,height:130,getContext:()=>ctx2d}),
   querySelectorAll:selector=>selector==='[data-weather]'?buttons:selector==='[data-drive]'?drives:[],
 };

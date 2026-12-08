@@ -1,12 +1,39 @@
-import React,{useEffect,useRef} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {mountFormula6} from './engine';
 import sepangSponsors from './assets/sepang-sponsors.png';
 import './styles.css';
 
 export default function App(){
   const root=useRef(null);
+  const [outdated,setOutdated]=useState(false);
   useEffect(()=>mountFormula6(root.current),[]);
-  return <main ref={root}>
+  useEffect(()=>{
+    let stopped=false;
+    const check=async()=>{
+      if(document.hidden)return;
+      try{
+        const url=new URL('version.json',document.baseURI);
+        url.searchParams.set('check',String(Date.now()));
+        const response=await fetch(url,{cache:'no-store'});
+        if(!response.ok)return; // No warning just because the user is offline.
+        const {buildId}=await response.json();
+        if(!stopped&&buildId&&buildId!==__APP_BUILD_ID__)setOutdated(true);
+      }catch{ /* No network in offline mode; the current session remains usable. */ }
+    };
+    const onVisible=()=>{if(!document.hidden)check();};
+    const interval=setInterval(check,45000);
+    document.addEventListener('visibilitychange',onVisible);
+    window.addEventListener('focus',check);
+    window.addEventListener('online',check);
+    check();
+    return ()=>{stopped=true;clearInterval(interval);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',check);window.removeEventListener('online',check);};
+  },[]);
+  const refresh=()=>{
+    const url=new URL(window.location.href);
+    url.searchParams.set('refresh',String(Date.now()));
+    window.location.replace(url.href);
+  };
+  return <main ref={root} onContextMenu={event=>event.preventDefault()}>
     <canvas id="c" aria-label="Formula 6 menu" />
     <div id="loadscr">
       <div id="mediaframe">
@@ -26,5 +53,8 @@ export default function App(){
     <button id="enableSound" type="button" hidden>Tap to play music</button>
     <button id="back" type="button">Back</button>
     <div id="hint">Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.</div>
+    {outdated&&<div id="oldSession" role="alertdialog" aria-modal="true" aria-label="Refresh required">
+      <div><p>The current session is old. Refresh the page.</p><button type="button" onClick={refresh}>Refresh</button></div>
+    </div>}
   </main>;
 }
