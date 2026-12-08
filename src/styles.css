@@ -11,7 +11,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #menuDifficulty strong{grid-column:1/-1;font:italic 900 clamp(12px,2vw,25px)/1.1 "Trebuchet MS",system-ui,sans-serif;white-space:nowrap;text-shadow:1px 2px #fff7}
 #menuDifficulty button{min-width:0;padding:clamp(5px,.7vw,10px) 2px;border:clamp(3px,.4vw,5px) solid #bd0c1b;border-radius:7px;color:#111;background:#dfedf0;font:italic 900 clamp(9px,1.2vw,15px) "Trebuchet MS",system-ui,sans-serif;cursor:pointer;touch-action:manipulation;box-shadow:inset 0 0 0 3px #ffe000,0 2px 3px #842328}
 #menuDifficulty button:hover,#menuDifficulty button:focus-visible{background:#fff4a0;outline:2px solid #ffe000}
-#menuDifficulty button.selected{background:#e9f5f5;border-color:#a30015;box-shadow:inset 0 0 0 3px #ffe000,0 0 0 2px #c52333,0 2px 4px #842328}
+#menuDifficulty button.selected{background:#c40e20;border-color:#8d0011;color:#fff;box-shadow:inset 0 0 0 3px #ffe000,0 0 0 2px #c52333,0 2px 7px #66121a;text-shadow:0 1px 2px #360009}
+#menuDifficulty button.selected::after{content:" ✓";color:#ffe000;font-style:normal;text-shadow:0 1px 2px #360009}
 @media(max-width:700px){#menuDifficulty:not([hidden]){left:56%;top:47%;width:42%;gap:3px}#menuDifficulty strong{font-size:clamp(10px,2.5vw,15px)}#menuDifficulty button{font-size:clamp(8px,1.8vw,11px);padding:5px 1px}}
 #hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;font:600 13px/1.2 "Trebuchet MS",system-ui,sans-serif;color:#2c3a2c;opacity:.7;pointer-events:none}
 /* Both media elements share the same centered frame so the logo does not jump. */
