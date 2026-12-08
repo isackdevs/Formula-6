@@ -30,21 +30,30 @@ if(m.a){if(car){o.transparent=true;o.depthWrite=false;o.polygonOffset=true;o.pol
 /* live steering-wheel screen */
 const lc=document.createElement('canvas');lc.width=512;lc.height=300;const lg=lc.getContext('2d'),lt=new THREE.CanvasTexture(lc);lt.flipY=false;lt.encoding=THREE.sRGBEncoding;
 function fixLCD(geo){const p=geo.attributes.position,bb=new THREE.Box3().setFromBufferAttribute(p),u=geo.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,(bb.max.x-p.getX(i))/(bb.max.x-bb.min.x),1-(p.getY(i)-bb.min.y)/(bb.max.y-bb.min.y))}
-const car=new THREE.Group();car.rotation.order='YXZ';sc.add(car);const fw=[],wh=[];let sw=null,ready=false;
+const car=new THREE.Group();car.rotation.order='YXZ';sc.add(car);const fw=[],wh=[];let sw=null,ready=false,carDecals=null;
 (async()=>{
 const [tb,cb]=await Promise.all([inflate(TB),inflate(CB)]),tx=await Promise.all(TM.imgs.map(loadTex)),cx=await Promise.all(CM.imgs.map(loadTex));
 const tg=new THREE.Group();tg.position.y=-Y0;sc.add(tg);
 // The source model contains giant reversed/hovering sponsor billboards.
 // Keep the circuit, kerbs and scenery, but omit branded sign meshes.
-const raceSignMaterials=new Set([15,16,17,40,45,47,51,75,76,79,80,81,82,83,84,85,98,104,109,114]);
+// Include the small grandstand/trackside PETRONAS panels (69), which were
+// missed by the first pass because their texture is earlier in the atlas.
+const raceSignMaterials=new Set([15,16,17,40,45,47,51,69,75,76,79,80,81,82,83,84,85,98,104,109,114]);
 for(const g of TM.groups){
  if(raceSignMaterials.has(g.m))continue;
  tg.add(new THREE.Mesh(mkGeo(tb,g),mat(TM.mats[g.m],tx)));
 }
 for(const p of CM.parts){const g=new THREE.Group(),inn=new THREE.Group();g.position.set(p.o[0],p.o[1],p.o[2]);g.add(inn);
-for(const gr of p.groups){const m=CM.mats[gr.m],geo=mkGeo(cb,gr);let mt;if(m.n.indexOf('generics_lcd')==0){fixLCD(geo);mt=new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide})}else mt=mat(m,cx,1);const mesh=new THREE.Mesh(geo,mt);inn.add(mesh);if(p.name==='body'&&m.n==='mercedes_paint2.007')haloMesh=mesh;}
+for(const gr of p.groups){const m=CM.mats[gr.m],geo=mkGeo(cb,gr);let mt;if(m.n.indexOf('generics_lcd')==0){fixLCD(geo);mt=new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide})}else mt=mat(m,cx,1);const mesh=new THREE.Mesh(geo,mt);inn.add(mesh);
+if(p.name==='body'&&m.n==='mercedes_decals.005'){
+ // This atlas crosses the cockpit near-plane: in first person its sponsorship
+ // projects across the grandstand as giant, mirrored floating text.
+ carDecals=mesh;mesh.visible=false;
+}
+if(p.name==='body'&&m.n==='mercedes_paint2.007')haloMesh=mesh;}
 car.add(g);if(p.name[0]=='w'){wh.push(inn);if(p.o[2]>0)fw.push(g)}if(p.name=='sw')sw=g}
-ready=true;applySettings();parent.postMessage({type:'race-ready'},location.origin)})();
+ready=true;applySettings();update(0);render(0);
+parent.postMessage({type:'race-ready'},location.origin)})();
 /* minimap */
 const mm=$('mini').getContext('2d'),bx=[Math.min(...CL.x),Math.max(...CL.x),Math.min(...CL.z),Math.max(...CL.z)];
 const ms=Math.min(170/(bx[1]-bx[0]),100/(bx[3]-bx[2])),mx=x=>15+(bx[1]-x)*ms,mz=z=>15+(bx[3]-z)*ms,oc=document.createElement('canvas');oc.width=200;oc.height=130;
@@ -94,6 +103,7 @@ addEventListener('message',e=>{
  if(e.data?.type==='start-race')begin();
  if(e.data?.type==='race-config'&&e.data.settings){
    Object.assign(settings,e.data.settings);applySettings();syncSettingsUI();
+   if(state==='waiting')render(0);
  }
 });
 addEventListener('keydown',e=>{
@@ -145,6 +155,7 @@ fr++;if(ready&&fr%3==0)drawLCD(rpm,kmh,gs);
 audioUpdate(dt,thr,brk,rpm,g,yaw);
 }
 function render(dt){
+if(carDecals)carDecals.visible=chase;
 car.position.set(px,py+.04,pz);car.rotation.set(-pitch,h,roll);fw.forEach(w=>w.rotation.y=-st*.35);wh.forEach(w=>w.rotation.x=spin);if(sw)sw.rotation.z=st*1.6;
 const sh=(shake*.25+v/90*.01)*(Math.random()-.5);shake=Math.max(0,shake-dt*2);car.updateMatrixWorld();
 if(chase){cam.position.copy(car.localToWorld(new V3(0,2.4,-7.5)));cam.lookAt(car.localToWorld(new V3(0,.6,4)))}else{cam.position.copy(car.localToWorld(new V3(0,.84+sh*.3,.1)));cam.lookAt(car.localToWorld(new V3(sh,.8+sh,6)))}
@@ -240,5 +251,5 @@ document.querySelectorAll('[data-drive]').forEach(button=>{
 $('touchCamera').addEventListener('click',()=>{if(state==='run'||state==='count')chase=!chase});
 syncSettingsUI();
 
-let pt=performance.now();let acc=0,cn=0;(function loop(n){requestAnimationFrame(loop);const rd=(n-pt)/1000,dt=Math.min(rd,.05);pt=n;if(document.hidden||state==='paused')return;acc+=rd;if(++cn==40){const av=acc/cn;acc=0;cn=0;if(av>.026&&rsc>.5){rsc=Math.max(.5,rsc-.08);rs()}else if(av<.0175&&rsc<1){rsc=Math.min(1,rsc+.04);rs()}}update(dt);updateRain(dt);render(dt)})(pt);
+let pt=performance.now();let acc=0,cn=0;(function loop(n){requestAnimationFrame(loop);const rd=(n-pt)/1000,dt=Math.min(rd,.05);pt=n;if(document.hidden||state==='paused'||state==='waiting')return;acc+=rd;if(++cn==40){const av=acc/cn;acc=0;cn=0;if(av>.026&&rsc>.5){rsc=Math.max(.5,rsc-.08);rs()}else if(av<.0175&&rsc<1){rsc=Math.min(1,rsc+.04);rs()}}update(dt);updateRain(dt);render(dt)})(pt);
 document.addEventListener('contextmenu',e=>e.preventDefault());
