@@ -1,0 +1,26 @@
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#09121a;color:#fff;font-family:system-ui,sans-serif;user-select:none}
+#c{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:fixed;pointer-events:none}
+#info{left:14px;top:14px;background:#08111bc9;border-left:4px solid #00bbae;border-radius:6px;padding:9px 13px;font-size:12px;line-height:1.65}
+#spd{display:block;font-size:22px}
+#mini{right:14px;top:14px;width:200px;height:130px;background:#08111bbd;border-radius:6px}
+#gridStatus{left:0;right:0;top:9%;text-align:center;font-weight:800;font-size:clamp(16px,3vw,28px);letter-spacing:.12em;text-shadow:0 2px 10px #000}
+#lights{left:50%;top:17%;transform:translateX(-50%);display:none;gap:clamp(6px,2vw,18px);padding:15px 20px;background:#0d111bea;border:2px solid #60717b;border-radius:9px;box-shadow:0 6px 25px #0009;transition:opacity .3s}
+#lights i{width:clamp(24px,4vw,44px);height:clamp(24px,4vw,44px);border-radius:50%;background:#3a1212;border:3px solid #692527;box-shadow:inset 0 3px 7px #000}
+#lights i.on{background:#f20c12;border-color:#ff6767;box-shadow:0 0 15px #f20c12,0 0 35px #df000e,inset 0 0 5px #fff7}
+#lights.out{opacity:0}
+#flash{left:0;right:0;top:31%;text-align:center;font-size:clamp(25px,5vw,54px);font-weight:900;text-shadow:0 3px 15px #000;opacity:0;transition:opacity .4s}
+#controls{left:14px;bottom:14px;background:#08111bc9;padding:7px 11px;border-radius:5px;font-size:12px}#controls b{color:#00e5d1}
+button{font:800 15px system-ui,sans-serif;cursor:pointer;touch-action:none}button:focus-visible,input:focus-visible{outline:3px solid #42e9dd;outline-offset:3px}
+#pauseButton{position:fixed;left:14px;top:160px;z-index:5;border:1px solid #fff7;background:#101821dd;color:white;border-radius:8px;min-width:48px;min-height:44px}
+#touchControls{display:none;position:fixed;z-index:4;bottom:calc(15px + env(safe-area-inset-bottom));left:12px;right:12px;justify-content:space-between;align-items:end;gap:7px;pointer-events:none}
+.touchCluster{display:flex;gap:8px}.touchCluster button,#touchCamera{pointer-events:auto;background:#0b1524d9;color:white;border:2px solid #7d9ca8;border-radius:14px;min-width:clamp(58px,12vw,92px);min-height:clamp(58px,12vw,88px);box-shadow:0 3px 12px #0008}
+.touchCluster button.pressed{background:#b21822;border-color:#ff6c70;transform:scale(.96)}#touchCamera{min-width:52px;min-height:48px;font-size:12px}
+@media(pointer:coarse),(max-width:740px){#touchControls{display:flex}#controls{display:none}#mini{width:130px;height:85px;right:8px;top:8px}#info{left:8px;top:8px;padding:5px 8px;font-size:10px}#spd{font-size:16px}#pauseButton{left:8px;top:112px}#gridStatus{top:7%}#lights{top:24%}}
+#pauseMenu[hidden],#pauseSettings[hidden],#pauseMain[hidden]{display:none}
+#pauseMenu{position:fixed;inset:0;z-index:20;background:#02080edb;display:grid;place-items:center;padding:16px;overflow:auto}
+.pauseCard{width:min(430px,100%);border:1px solid #6d818c;background:#101b29;padding:clamp(20px,4vw,34px);box-shadow:0 12px 40px #000a}
+.pauseCard h1{margin:0 0 24px;font-size:clamp(22px,5vw,32px);letter-spacing:.12em;border-bottom:3px solid #e10600;padding-bottom:12px}
+#pauseMain{display:grid;gap:12px}.pauseCard button{color:#fff;background:#203246;border:1px solid #82919f;border-radius:5px;padding:12px 15px;min-height:45px}.pauseCard button:hover,.pauseCard button:focus-visible,.pauseCard button.selected{background:#b71721;border-color:#f47a81}#pauseResume{background:#bb141d!important;border-color:#ef6670!important}
+#pauseSettings{display:grid;gap:12px}#pauseSettings label{display:flex;align-items:center;justify-content:space-between}#pauseVolume{width:100%;accent-color:#e10600}#pauseSettings fieldset{border:1px solid #82919f;display:flex;flex-wrap:wrap;gap:8px;padding:10px}#pauseSettings legend{padding:0 5px}#pauseSettings fieldset button{flex:1;font-size:12px;min-width:74px}.haloToggle{padding:8px 0}.haloToggle input{width:24px;height:24px;accent-color:#e10600}

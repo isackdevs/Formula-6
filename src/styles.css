@@ -17,9 +17,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #mediaframe{position:relative}
 #loadimg{display:block;width:100%;height:100%;object-fit:contain}
 #loadprogress{position:fixed;bottom:clamp(16px,3vh,32px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:min(600px,88vw);text-align:center}
-#cinscr{z-index:101;background:transparent;opacity:0;transition:opacity .65s ease}
+#cinscr{z-index:101;background:transparent;opacity:0;transition:opacity .65s ease;will-change:opacity}
 #cinvid{display:block;height:auto;object-fit:contain}
-#gridscr{display:none;position:fixed;inset:0;z-index:101;background:#0d0f18;opacity:0;transition:opacity .9s ease;align-items:center;justify-content:center;pointer-events:none}
+#gridscr{display:none;position:fixed;inset:0;z-index:101;background:#0d0f18;opacity:0;transition:opacity .9s ease;align-items:center;justify-content:center;pointer-events:none;will-change:opacity}
 /* Unlike the opening logo, the grid presentation fills the entire viewport.
    Stretch rather than crop so its edge labels and driver names remain visible. */
 #gridvid{display:block;width:100%;height:100%;object-fit:fill}

@@ -1,0 +1,79 @@
+// Smoke-test the extracted race in a mocked renderer without a browser/GPU.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import * as Three from 'three';
+
+class Renderer {
+  setPixelRatio(){} setSize(){} render(){}
+}
+class FakeImage {
+  set src(value){this._src=value;queueMicrotask(()=>this.onload?.());}
+}
+const ctx2d=new Proxy({}, {get:(target,name)=>target[name]??(()=>{})});
+const elements=new Map();
+function element(id){
+  if(elements.has(id))return elements.get(id);
+  const events={};const classes=new Set();
+  const el={style:{},hidden:false,checked:true,value:70,children:[],dataset:{},
+    classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),toggle:(x,on)=>on?classes.add(x):classes.delete(x),contains:x=>classes.has(x)},
+    addEventListener:(type,fn)=>{(events[type]??=[]).push(fn)},
+    dispatch:(type,event={})=>(events[type]||[]).forEach(fn=>fn(event)),
+    getContext:()=>ctx2d,setPointerCapture(){},
+  };
+  if(id==='lights')el.children=Array.from({length:5},()=>({classList:{toggle(){}}}));
+  elements.set(id,el);return el;
+}
+const buttons=Array.from({length:3},(_,i)=>Object.assign(element(`weather${i}`),{dataset:{weather:String(i)}}));
+const drives=['a','d','s','w'].map(k=>Object.assign(element(`drive${k}`),{dataset:{drive:k}}));
+const listeners={},messages=[],frames=[];
+const document={hidden:false,getElementById:element,
+  createElement:()=>({width:200,height:130,getContext:()=>ctx2d}),
+  querySelectorAll:selector=>selector==='[data-weather]'?buttons:selector==='[data-drive]'?drives:[],
+};
+const window={AudioContext:class{constructor(){throw Error('No sound device in smoke test')}},addEventListener:(type,fn)=>{(listeners[type]??=[]).push(fn)}};
+const box={THREE:{...Three,WebGLRenderer:Renderer},Image:FakeImage,document,window,innerWidth:1280,innerHeight:720,
+  devicePixelRatio:1,matchMedia:()=>({matches:false}),addEventListener:window.addEventListener,
+  parent:{postMessage:data=>messages.push(data)},location:{origin:'http://localhost'},
+  requestAnimationFrame:fn=>frames.push(fn),performance:{now:()=>0},
+  atob,Blob,Response,DecompressionStream,Uint8Array,Int16Array,Float32Array,
+  setTimeout:()=>0,clearTimeout:()=>{},console};
+const context=vm.createContext(box);
+vm.runInContext(fs.readFileSync('public/race-data.js','utf8'),context);
+vm.runInContext(fs.readFileSync('public/race.js','utf8'),context);
+await new Promise(resolve=>setTimeout(resolve,500));
+assert(messages.some(m=>m.type==='race-ready'),'Track and car must finish loading');
+assert.equal(vm.runInContext('ready',context),true);
+const message=data=>(listeners.message||[]).forEach(fn=>fn({origin:box.location.origin,data}));
+message({type:'race-config',settings:{weather:2,halo:false,volume:.4}});
+assert.equal(vm.runInContext('rain.visible',context),true);
+assert.equal(vm.runInContext('haloMesh?.visible',context),false);
+message({type:'start-race'});
+assert.equal(vm.runInContext('state',context),'count');
+let time=0;
+function step(count){for(let i=0;i<count;i++){time+=1000/60;const next=frames.shift();assert(next,'Race RAF missing');next(time)}}
+step(180);
+assert.equal(vm.runInContext('v',context),0,'Car must not move while lights are red');
+step(210);
+assert.equal(vm.runInContext('state',context),'run');
+listeners.keydown[0]({key:'w',preventDefault(){}});step(60);
+assert(vm.runInContext('v',context)>0,'Throttle should move car after lights out');
+listeners.keyup[0]({key:'w'});
+const touchThrottle=drives.find(b=>b.dataset.drive==='w');
+touchThrottle.dispatch('pointerdown',{pointerId:5,preventDefault(){}});
+assert.equal(vm.runInContext('touchK.w',context),1,'Mobile throttle should engage');
+touchThrottle.dispatch('pointerup',{pointerId:5});
+assert.equal(vm.runInContext('touchK.w',context),0,'Mobile throttle must release');
+element('pauseButton').dispatch('click');
+const pausedSpeed=vm.runInContext('v',context);step(30);
+assert.equal(vm.runInContext('v',context),pausedSpeed,'Pause must freeze physics');
+element('pauseOpenSettings').dispatch('click');
+buttons[1].dispatch('click');
+assert.equal(vm.runInContext('settings.weather',context),1);
+assert(messages.some(m=>m.type==='race-settings'&&m.settings.weather===1));
+element('pauseBack').dispatch('click');
+element('pauseResume').dispatch('click');
+assert.equal(vm.runInContext('state',context),'run');
+element('pauseButton').dispatch('click');element('pauseExit').dispatch('click');
+assert(messages.some(m=>m.type==='race-exit'));
+console.log('Race smoke passed: model load, weather/halo, start lights, throttle, pause/resume and exit.');
