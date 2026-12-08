@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "test": "node tests/race-smoke.mjs && node tests/online-webview.mjs",
+    "test": "node tests/race-smoke.mjs && node tests/online-webview.mjs && node tests/multiplayer-contract.mjs",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {

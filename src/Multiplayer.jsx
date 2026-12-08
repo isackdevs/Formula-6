@@ -12,9 +12,9 @@ const blank={display_name:'',username:'',abbreviation:'',racing_number:''};
 export default function Multiplayer({root}){
  const [open,setOpen]=useState(false),[menu,setMenu]=useState(false),[user,setUser]=useState(null),[profile,setProfile]=useState(null),[friends,setFriends]=useState([]),[editing,setEditing]=useState(false),[form,setForm]=useState(blank),[picture,setPicture]=useState(null),[add,setAdd]=useState(false),[friendName,setFriendName]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  useEffect(()=>{
-  const popup=()=>{setOpen(true);setMessage('')};
+  const popup=()=>{setOpen(true);setEditing(!profile);setMessage('')};
   const screen=e=>{setMenu(e.detail==='menu');if(e.detail!=='play')setOpen(false)};
-  const escape=e=>{if(e.key==='Escape'){setOpen(false);setAdd(false);if(profile)setEditing(false)}};
+  const escape=e=>{if(e.key==='Escape'){setOpen(false);setAdd(false);setEditing(false)}};
   root.current.addEventListener('f6-multiplayer',popup);root.current.addEventListener('f6-screen',screen);window.addEventListener('keydown',escape);
   const {data:{subscription}}=client.auth.onAuthStateChange((_event,session)=>{setUser(session?.user||null)});
   client.auth.getUser().then(({data})=>setUser(data.user||null)).catch(()=>{});
@@ -24,7 +24,7 @@ export default function Multiplayer({root}){
   if(!user){setProfile(null);setFriends([]);setEditing(false);return}
   let current=true;
   async function load(){const {data,error}=await client.from('racer_profiles').select('*').eq('id',user.id).maybeSingle();if(!current)return;
-   if(error){setMessage(error.message);return}setProfile(data);setEditing(!data);if(data)setForm(data);
+   if(error){setMessage('Could not load profile: '+error.message);return}setProfile(data);if(!data){setEditing(true);const promptKey='f6-profile-prompted-'+user.id;try{if(!sessionStorage.getItem(promptKey)){sessionStorage.setItem(promptKey,'1');setOpen(true)}}catch{/* Private browsing can disable session storage; setup remains in the title menu. */}}else setForm(data);
    const {data:links,error:friendError}=await client.from('racer_friends').select('friend_id,racer_profiles!racer_friends_friend_id_fkey(username,display_name,avatar_url)').eq('user_id',user.id);
    if(current){if(friendError)setMessage(friendError.message);setFriends(links||[])}
   }load();return()=>{current=false};
@@ -59,10 +59,10 @@ export default function Multiplayer({root}){
   <div className="profileActions"><button disabled={busy} type="submit">SAVE PROFILE</button>{profile&&<button type="button" onClick={()=>setEditing(false)}>CANCEL</button>}</div>
  </form>;
  return <>
-  {menu&&user&&<div className="titleProfile"><span>{profile?`@${profile.username} · #${profile.racing_number}`:'PROFILE SETUP REQUIRED'}</span><button onClick={()=>{setOpen(true);setEditing(true)}}>EDIT PROFILE</button><button onClick={logout}>LOG OUT</button></div>}
-  {(open||menu&&user&&!profile)&&<div className="multiBackdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&profile)setOpen(false)}}>
+  {menu&&user&&<div className="titleProfile"><span>{profile?`@${profile.username} · #${profile.racing_number}`:'PROFILE SETUP AVAILABLE'}</span><button onClick={()=>{setOpen(true);setEditing(true)}}>{profile?'EDIT PROFILE':'SET UP PROFILE'}</button><button onClick={logout}>LOG OUT</button></div>}
+  {open&&<div className="multiBackdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget){setOpen(false);setEditing(false);setAdd(false)}}}>
    <section className="multiPanel" role="dialog" aria-modal="true" aria-label="Multiplayer">
-    <button className="multiClose" onClick={()=>{if(profile){setOpen(false);setEditing(false)}}} disabled={!!user&&!profile} aria-label="Close multiplayer">×</button>
+    <button className="multiClose" type="button" onClick={()=>{setOpen(false);setEditing(false);setAdd(false)}} aria-label="Close multiplayer">×</button>
     {editing&&user?<div className="multiOverlay">{profileForm}</div>:<>
      <img className="multiArtwork" src={!user?signedOut:friends.length?withFriends:noFriends} alt="" />
      {!user?<><button className="imageHit signLeft" onClick={signIn} disabled={busy} aria-label="Sign in with Google for multiplayer"/><button className="imageHit signRight" onClick={signIn} disabled={busy} aria-label="Sign in with Google for friends"/></>:<>
