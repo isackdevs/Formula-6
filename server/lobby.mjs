@@ -12,6 +12,13 @@ export function createLobbyServer(server,{authenticate,friendship=async()=>false
  const wss=new WebSocketServer({server,path:'/ws',maxPayload:8192});
  const rooms=new Map(), clients=new Map();
  function presence(){for(const c of clients.values())send(c.ws,{type:'presence',ids:[...clients.keys()].filter(id=>c.friends?.has(id))})}
+ // A socket can stay open while its owner edits a profile. Never trust new
+ // identity values from the browser; re-read the saved row under its JWT.
+ async function refreshProfile(c){
+  const identity=await authenticate(c.token);
+  if(identity?.id!==c.id||!identity.name||!Number.isInteger(identity.number))throw Error('Could not verify the updated racer profile. Reconnect and try again.');
+  c.name=identity.name.slice(0,10);c.username=identity.username?.slice(0,20)||'';c.number=identity.number;
+ }
  function publish(room){const data={type:'lobby',code:room.code,host:room.host,players:roster(room),laps:room.laps,npcs:room.npcs,phase:room.phase,startAt:room.startAt||null};for(const c of room.members)send(c.ws,data)}
  function leave(c){const room=c.room;if(!room)return;c.room=null;room.members.delete(c);if(room.phase!=='waiting'){
    for(const member of room.members){send(member.ws,{type:'race_ended',reason:'A racer disconnected. The room has closed.'});member.room=null}
@@ -39,6 +46,7 @@ export function createLobbyServer(server,{authenticate,friendship=async()=>false
      send(ws,{type:'auth_ok',id:c.id});presence();return;
     }
     if(m.type==='refresh_friends'){const identity=await authenticate(c.token);c.friends=new Set(identity.friends||[]);presence();return}
+    if(m.type==='refresh_profile'){await refreshProfile(c);if(c.room?.phase==='waiting')publish(c.room);send(ws,{type:'profile_refreshed'});return}
     if(m.type==='ping'){send(ws,{type:'pong',sent:Number(m.sent)||0});return}
     if(m.type==='create'){
      if(c.room)throw Error('Leave your current lobby first');let key;do{key=code()}while(rooms.has(key));
@@ -66,6 +74,10 @@ export function createLobbyServer(server,{authenticate,friendship=async()=>false
     if(m.type==='start'){
      if(room.host!==c.id||room.phase!=='waiting')throw Error('Only the host can start');
      if(room.members.size<2)throw Error('At least two players are required');
+     // Verify every saved profile immediately before publishing the cinematic
+     // roster, even if a client missed its post-save refresh message.
+     await Promise.all([...room.members].map(refreshProfile));
+     if(room.phase!=='waiting'||room.members.size<2||c.room!==room)throw Error('Lobby changed while checking racer profiles. Try again.');
      room.phase='race';room.startAt=Date.now()+(room.npcs?92000:57000+Math.ceil(room.members.size/2)*4800);publish(room);
      for(const member of room.members)send(member.ws,{type:'race_start',code:room.code,startAt:room.startAt,laps:room.laps,npcs:room.npcs,host:room.host,players:roster(room)});
      return;

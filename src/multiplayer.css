@@ -27,6 +27,12 @@
 .friendRow{display:flex;align-items:center;gap:3%;height:38%;min-height:55px;margin-bottom:2%;font:800 clamp(12px,2vw,26px) system-ui,sans-serif;color:#fff}.friendRow img,.friendAvatar{height:100%;aspect-ratio:1;border-radius:50%;object-fit:cover;background:#262626}.friendRow strong{border-radius:99px;background:#262626;flex:1;padding:3% 4%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .multiMessage{position:absolute;left:5%;bottom:1%;right:5%;z-index:8;background:#171a14;color:#fff;text-align:center;padding:6px 12px;font:600 clamp(11px,1.4vw,16px) system-ui;border-radius:5px}
 .multiOverlay{position:absolute;inset:0;background:#f6ecd9;overflow:auto;z-index:4;display:grid;place-items:center;padding:clamp(16px,5vw,65px)}
+/* Edit profile is a form-sized card, not the full artwork-sized lobby panel. */
+.multiPanel.profilePanel{width:min(720px,calc(100vw - 24px));aspect-ratio:auto}
+.profilePanel .multiSurface{position:relative;inset:auto;margin:clamp(8px,1.2vw,14px);overflow:visible}
+.profilePanel .multiOverlay{position:relative;inset:auto;display:block;overflow:visible;padding:clamp(20px,3.5vw,38px)}
+.profilePanel .profileForm h2{padding-right:40px}
+.profilePanel .multiMessage{position:relative;left:auto;right:auto;bottom:auto;margin:0 clamp(12px,2vw,22px) 12px}
 .profileForm{box-sizing:border-box;width:100%;display:grid;gap:clamp(8px,1.4vh,14px);color:#111;font:700 clamp(13px,1.6vw,17px) system-ui}
 .profileForm h2{font-size:clamp(19px,3vw,32px);margin:0 0 5px;padding-bottom:10px;border-bottom:2px solid #6b7f5a}
 .profileForm label{width:100%;display:grid;gap:4px}
@@ -37,6 +43,8 @@
 .friendPrompt{position:absolute;z-index:7;inset:0;background:#f6ecd9;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,18px);padding:clamp(16px,5vw,65px);color:#111;font:800 clamp(16px,2.6vw,28px) system-ui}
 .titleProfile{position:fixed;z-index:30;right:15px;top:15px;display:flex;align-items:center;gap:8px;padding:6px;background:#f6ecd9;color:#111;border:5px solid #6b7f5a;border-radius:14px;box-shadow:0 4px 15px #0004;font:800 12px system-ui}
 @media(max-width:700px){.titleProfile{top:auto;bottom:35px;right:8px}.titleProfile span{display:none}.titleProfile button{font-size:10px;padding:7px}.friendPrompt{font-size:clamp(14px,3vw,20px);padding:clamp(16px,5vw,40px)}.multiOverlay{place-items:start;align-content:start}}
+/* Landscape phones can exceed 700 CSS pixels; use the input modality too. */
+@media(pointer:coarse){.titleProfile{top:auto;left:auto;right:max(8px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));gap:4px;padding:3px;border-width:2px;border-radius:9px;max-width:calc(100vw - 16px)}.titleProfile span{display:none}.titleProfile button{font-size:10px;padding:6px 8px;border-width:1px;white-space:nowrap}.profilePanel .multiOverlay{place-items:initial;align-content:initial;padding:clamp(15px,2.5vw,26px)}.profilePanel .profileForm{gap:7px}.profilePanel .profileForm input{min-height:42px}}
 @keyframes multiFade{from{opacity:0}to{opacity:1}}@keyframes multiEnter{from{opacity:0;transform:translateY(35px) scale(.9)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.multiBackdrop,.multiPanel{animation:none}.imageHit,.multiClose{transition:none}}
 /* Live rooms use the same solid Play-card surface, not translucent artwork. */
