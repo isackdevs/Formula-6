@@ -22,12 +22,19 @@ try:
         # cleanup sampled x722 from *inside* the dark plate and only covered
         # x585..716, leaving a visible black rectangle on both sides. Take
         # background samples safely outside the complete plate instead.
-        for top,bottom in ((0,235),(535,h)):
-            box=frame[top:bottom,560:755]
-            # The left sample crosses the NPC label during the lower graphic;
-            # the right strip is safely beyond both marker plates and labels.
-            backdrop=frame[top:bottom,775:805].astype(np.uint16).mean(axis=1).astype(np.uint8)
-            # Only dark plate pixels are replaced. Keep red bars, their light
+        for top,bottom in ((0,260),(500,h)):
+            box=frame[top:bottom,560:780]
+            # Sample immediately LEFT of the plate. The previous right-hand
+            # sample crossed the 2TH label near frame 960 and copied its white
+            # pixels into a wide horizontal gray bar beneath the 1TH/2TH row.
+            left=frame[top:bottom,548:558].astype(np.uint16).mean(axis=1)
+            right=frame[top:bottom,780:786].astype(np.uint16).mean(axis=1)
+            far=frame[top:bottom,1080:1095].astype(np.uint16).mean(axis=1)
+            backdrop=np.where((left.max(axis=1)>45)[:,None],
+                              np.where((right.max(axis=1)>45)[:,None],far,right),
+                              left).astype(np.uint8)
+            # Cover the short horizontal shadows at y~235 and y~530 too,
+            # and the vertical fringe through x~767. Keep red bars, their light
             # anti-aliasing, yellow lettering and any bright scene graphics.
             backing=np.max(box,axis=2)<165
             red=(box[:,:,0]>32)&(box[:,:,0]>box[:,:,1]*1.8)
