@@ -3,6 +3,7 @@ import {loadSepangFlyover} from './sepangFlyover';
 import START_MUSIC from '../startinggrid.mp3';
 import GRID_VIDEO from './assets/startinggrid.mp4';
 import MULTI_GRID_VIDEO from './assets/multiplayer-grid.mp4';
+import MULTI_GRID_DUEL from './assets/multiplayer-grid-duel.mp4';
 import OPEN_IMG from './assets/opening.jpg';
 import START_TITLE from './assets/start-title.png';
 import OPEN_VID from './assets/opening.mp4';
@@ -242,7 +243,7 @@ const aerialFallback=root.querySelector('#aerialFallback');
 aerialFallback.style.backgroundImage=`url(${AERIAL_IMG})`;
 let multiplayer=null;
 const raceFrame=root.querySelector('#raceframe');
-let raceReady=false,raceRendered=false,raceFadeStart=0,gridLastTime=0,gridLastProgressWall=0,gridShowAt=0,gridSegments=[];
+let raceReady=false,raceRendered=false,raceFadeStart=0,gridLastTime=0,gridLastProgressWall=0,gridShowAt=0,gridSegments=[],gridDuel=false,gridLastSeek=0;
 const shade=root.querySelector('#sequenceShade');
 const aerialStatus=root.querySelector('#aerialStatus');
 const sponsors=root.querySelector('#sepangSponsors');
@@ -357,12 +358,13 @@ const GRID_SHOTS=[
  {start:33.1,end:37.85,slots:[1,2]}
 ];
 function gridTimeline(){
+ if(gridDuel)return [{start:0,end:4.35,slots:null},{start:4.35,end:9.1,slots:[1,2]}];
  const shots=multiplayer.npcs?GRID_SHOTS:GRID_SHOTS.filter(shot=>shot.slots[0]<=multiplayer.players.length);
  return [{start:0,end:4.35,slots:null},...shots];
 }
 function gridPosition(n){return n+(n%10===1&&n%100!==11?'ST':n%10===2&&n%100!==12?'ND':n%10===3&&n%100!==13?'RD':'TH')}
 function showGridShot(shot){
- if(!shot?.slots){multiGridIntro.classList.remove('active');return;}
+ if(!shot?.slots){multiGridIntro.classList.remove('active');multiGridIntro.dataset.shot='';return;}
  if(multiGridIntro.dataset.shot===String(shot.slots[0]))return;
  multiGridIntro.dataset.shot=String(shot.slots[0]);
  multiGridIntro.replaceChildren();
@@ -376,6 +378,14 @@ function showGridShot(shot){
  });
  multiGridIntro.hidden=false;multiGridIntro.classList.add('active');
 }
+// Captions follow the frame that actually reached the screen, not the seek
+// request: currentTime advances before H.264 has decoded its new picture.
+function onGridDecoded(time){
+ if(!multiplayer||!['gridStarting','gridVideo'].includes(sequence)||gridVid.seeking)return;
+ if(Math.abs(gridVid.currentTime-time)>.65)return;
+ const shot=gridDuel?(time>=4.5?{slots:[1,2]}:null):GRID_SHOTS.find(part=>time>=part.start+.12&&time<part.end);
+ showGridShot(shot);
+}
 function syncMultiplayerGrid(force=false){
  if(!multiplayer||!['gridStarting','gridVideo'].includes(sequence))return;
  const elapsed=Math.max(0,(Date.now()-gridShowAt)/1000);
@@ -388,10 +398,10 @@ function syncMultiplayerGrid(force=false){
  const total=gridSegments.reduce((sum,part)=>sum+part.end-part.start,0);
  if(elapsed>=total){beginRaceTransition();return;}
  const target=Math.min(shot.end-.04,shot.start+remaining);
- if(force||Math.abs(gridVid.currentTime-target)>1.5||gridVid.currentTime<shot.start-.15||gridVid.currentTime>shot.end+.15){
-  gridVid.currentTime=target;
+ if(!gridVid.seeking&&(force||Math.abs(gridVid.currentTime-target)>1.5||gridVid.currentTime<shot.start-.15||gridVid.currentTime>shot.end+.15)&&Date.now()-gridLastSeek>700){
+  // Hide old captions until a frame from the new shot has decoded.
+  multiGridIntro.classList.remove('active');multiGridIntro.dataset.shot='';gridLastSeek=Date.now();gridVid.currentTime=target;
  }
- showGridShot(shot);
 }
 
 function playCinematic(){
@@ -466,8 +476,9 @@ function beginGridVideo(){
   gridLastProgressWall=Date.now();gridLastTime=0;
   gridPlayerPlate.hidden=!state.profile||!!multiplayer;gridPlayerPlate.classList.remove('active');
   multiGridIntro.hidden=true;multiGridIntro.classList.remove('active');multiGridIntro.dataset.shot='';
-  gridVid.style.display='block';gridVid.src=multiplayer?MULTI_GRID_VIDEO:GRID_VIDEO;
-  gridSegments=multiplayer?gridTimeline():[];gridShowAt=Date.now();
+  gridDuel=!!multiplayer&&!multiplayer.npcs&&multiplayer.players.length===2;
+  gridVid.style.display='block';gridVid.src=multiplayer?(gridDuel?MULTI_GRID_DUEL:MULTI_GRID_VIDEO):GRID_VIDEO;
+  gridSegments=multiplayer?gridTimeline():[];gridShowAt=Date.now();gridLastSeek=0;
   gridVid.currentTime=0;
   if(!raceFrame.getAttribute('src'))raceFrame.src='/race.html';
   gridScr.style.display='flex';
@@ -489,7 +500,10 @@ function beginGridVideo(){
     beginRaceTransition();
   }},30000);
   gridVid.play().then(()=>{
-    if('requestVideoFrameCallback' in gridVid)gridVid.requestVideoFrameCallback(reveal);
+    if('requestVideoFrameCallback' in gridVid){
+      const decoded=(_now,metadata)=>{if(disposed||!['gridStarting','gridVideo'].includes(sequence))return;onGridDecoded(metadata.mediaTime);gridVid.requestVideoFrameCallback(decoded)};
+      gridVid.requestVideoFrameCallback(decoded);gridVid.requestVideoFrameCallback(reveal);
+    }
     else if(gridVid.readyState>=2)reveal();
     else listen(gridVid,'loadeddata',reveal,{once:true});
   }).catch(error=>{
@@ -510,6 +524,7 @@ function resumeMediaAfterFocus(){
   const video=sequence==='video'?cinVid:['gridStarting','gridVideo'].includes(sequence)?gridVid:null;
   if(video?.paused&&!video.ended)video.play().catch(()=>{});
 }
+listen(gridVid,'seeking',()=>{if(multiplayer){multiGridIntro.classList.remove('active');multiGridIntro.dataset.shot=''}});
 listen(document,'visibilitychange',resumeMediaAfterFocus);
 listen(window,'focus',resumeMediaAfterFocus);
 listen(window,'pageshow',resumeMediaAfterFocus);
@@ -617,7 +632,7 @@ function frame(now){
   return;
  }
  if(sequence==='gridVideo'){
-  if(multiplayer)syncMultiplayerGrid();
+  if(multiplayer){syncMultiplayerGrid();if(!('requestVideoFrameCallback' in gridVid)&&gridVid.readyState>=2&&!gridVid.seeking)onGridDecoded(gridVid.currentTime);}
   gridPlayerPlate.classList.toggle('active',!!state.profile&&!multiplayer&&gridVid.currentTime>=4.35&&gridVid.currentTime<=8.9);
   if(gridVid.currentTime>gridLastTime+.08){gridLastTime=gridVid.currentTime;gridLastProgressWall=Date.now();}
   if(!multiplayer&&gridVid.duration&&gridVid.currentTime>=gridVid.duration-1.2)beginRaceTransition();
