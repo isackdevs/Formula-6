@@ -140,12 +140,14 @@ function configureMultiplayer(config){
  remoteMeshes=[];
  peers=config.players.map((player,i)=>({...player,slot:slots[i]})).filter(player=>player.id!==config.self).map(player=>({id:player.id,label:(player.name.toUpperCase().match(/[A-Z0-9]+/g)||['RACER']).at(-1).padEnd(3,'X').slice(0,3),slot:player.slot,s:-30,speed:0,x:null,y:0,z:0,h:0,last:0}));
  if(touchDisplay&&peers.length){
-  const pieces=[
-   [new THREE.BoxGeometry(1.24,.3,2.75),new THREE.MeshLambertMaterial({color:0xb1bdc2}),new THREE.Matrix4().makeTranslation(0,.46,0)],
-   [new THREE.BoxGeometry(1.68,.09,.34),new THREE.MeshLambertMaterial({color:0x00b9af}),new THREE.Matrix4().makeTranslation(0,.65,-1.3)],
-   [new THREE.BoxGeometry(.62,.34,.9),new THREE.MeshLambertMaterial({color:0x151a1e}),new THREE.Matrix4().makeTranslation(0,.72,-.2)]
-  ];
-  for(const [geometry,material,offset] of pieces){const mesh=new THREE.InstancedMesh(geometry,material,peers.length);mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);sc.add(mesh);remoteMeshes.push({mesh,offset})}
+  // Reuse the *real* Mercedes mesh and the same reduced-index geometry as the
+  // mobile NPCs. The previous three boxes were not a Mercedes at all.
+  for(const part of ai.parts){
+   const mesh=new THREE.InstancedMesh(part.mesh.geometry,part.mesh.material,peers.length);
+   mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+   mesh.userData.haloPart=ai.haloParts?.includes(part.mesh)||false;
+   sc.add(mesh);remoteMeshes.push({mesh,offset:part.transforms[0]});
+  }
  }else for(const group of car.children){if(group.userData.partName==='sw')continue;
   const offset=new THREE.Matrix4().makeTranslation(group.position.x,group.position.y,group.position.z);
   for(const source of group.children[0].children){
@@ -170,15 +172,20 @@ function receiveSnapshot(players,npcs){
 }
 const remoteRoot=new THREE.Object3D(),remoteTransform=new THREE.Matrix4();
 function drawPeers(dt){if(!multiplayerConfig)return;
+ // Interpolate each other driver ONCE per frame. The previous inner loop
+ // interpolated once per Mercedes mesh, amplifying a single network update
+ // dozens of times and producing jerky jumps on mobile and desktop.
+ const now=Date.now(),mix=Math.min(1,dt*8);
+ const transforms=peers.map(p=>{
+  const matrix=new THREE.Matrix4();
+  if(p.x===null||now-p.last>5000)return matrix.makeScale(0,0,0);
+  p.x+=(p.targetX-p.x)*mix;p.y+=(p.targetY-p.y)*mix;p.z+=(p.targetZ-p.z)*mix;
+  p.h+=Math.atan2(Math.sin(p.targetH-p.h),Math.cos(p.targetH-p.h))*mix;
+  remoteRoot.position.set(p.x,p.y+.04,p.z);remoteRoot.rotation.set(0,p.h,0);remoteRoot.updateMatrix();
+  return matrix.copy(remoteRoot.matrix);
+ });
  for(const {mesh,offset} of remoteMeshes){
-  for(let i=0;i<peers.length;i++){const p=peers[i];
-   if(p.x===null||Date.now()-p.last>5000){remoteTransform.makeScale(0,0,0)}else{
-    const mix=Math.min(1,dt*8);p.x+=(p.targetX-p.x)*mix;p.y+=(p.targetY-p.y)*mix;p.z+=(p.targetZ-p.z)*mix;
-    p.h+=Math.atan2(Math.sin(p.targetH-p.h),Math.cos(p.targetH-p.h))*mix;
-    remoteRoot.position.set(p.x,p.y+.04,p.z);remoteRoot.rotation.set(0,p.h,0);remoteRoot.updateMatrix();remoteTransform.multiplyMatrices(remoteRoot.matrix,offset);
-   }
-   mesh.setMatrixAt(i,remoteTransform);
-  }
+  for(let i=0;i<peers.length;i++)mesh.setMatrixAt(i,remoteTransform.multiplyMatrices(transforms[i],offset));
   mesh.instanceMatrix.needsUpdate=true;
  }
 }

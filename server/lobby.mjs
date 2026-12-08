@@ -66,7 +66,7 @@ export function createLobbyServer(server,{authenticate,friendship=async()=>false
     if(m.type==='start'){
      if(room.host!==c.id||room.phase!=='waiting')throw Error('Only the host can start');
      if(room.members.size<2)throw Error('At least two players are required');
-     room.phase='race';room.startAt=Date.now()+65000+Math.max(0,Math.ceil(room.members.size/2)-2)*2800;publish(room);
+     room.phase='race';room.startAt=Date.now()+(room.npcs?92000:57000+Math.ceil(room.members.size/2)*4800);publish(room);
      for(const member of room.members)send(member.ws,{type:'race_start',code:room.code,startAt:room.startAt,laps:room.laps,npcs:room.npcs,host:room.host,players:roster(room)});
      return;
     }

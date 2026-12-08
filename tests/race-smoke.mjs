@@ -198,6 +198,9 @@ message({type:'race-ping',ms:83});assert.equal(element('racePing').textContent,'
 message({type:'race-snapshot',players:[{id:'second',x:170,y:0,z:-51,h:1,speed:40,meters:100}],npcs:[]});
 assert.equal(vm.runInContext('peers[0].s',context),100,'Remote race position reaches the live timing tower');
 vm.runInContext('drawPeers(.016)',context);
+message({type:'race-snapshot',players:[{id:'second',x:180,y:0,z:-51,h:1,speed:40,meters:110}],npcs:[]});
+vm.runInContext('drawPeers(.016)',context);
+assert(vm.runInContext('peers[0].x',context)<173,'A remote car interpolates once per frame, not once per mesh');
 assert.equal(vm.runInContext('peers[0].slot',context),2,'The guest starts beside the host in grid slot 2');
 message({type:'race-config',settings:{playerName:'VER',multiplayer:{self:'second',host:'first',npcs:false,laps:8,startAt:Date.now()+25000,players:[{id:'first',name:'Lewis Hamilton'},{id:'second',name:'Max Verstappen'}]}}});
 assert.equal(vm.runInContext('peers[0].slot',context),1,'A joining racer sees the host in grid slot 1');

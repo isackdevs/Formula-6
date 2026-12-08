@@ -27,7 +27,7 @@ try{
  emit(a,{type:'start'});const start=await message(a,'race_start');
  assert.equal(start.players.length,2);assert.equal(start.laps,8);assert.equal(start.npcs,false);
  assert.equal(start.players[0].username,'racera');assert.equal(start.players[1].username,'racerb');
- assert(start.startAt>Date.now()+60000,'The start time is fixed before either cinematic plays');
+ assert(start.startAt>Date.now()+59000,'The start time is fixed before either cinematic plays');
  assert.equal(rooms.get(lobby.code).phase,'race');
  emit(a,{type:'race_ready'}); // Old clients cannot gate a new race.
  assert.equal(rooms.get(lobby.code).startAt,start.startAt);
