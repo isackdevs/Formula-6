@@ -34,7 +34,13 @@ const car=new THREE.Group();car.rotation.order='YXZ';sc.add(car);const fw=[],wh=
 (async()=>{
 const [tb,cb]=await Promise.all([inflate(TB),inflate(CB)]),tx=await Promise.all(TM.imgs.map(loadTex)),cx=await Promise.all(CM.imgs.map(loadTex));
 const tg=new THREE.Group();tg.position.y=-Y0;sc.add(tg);
-for(const g of TM.groups)tg.add(new THREE.Mesh(mkGeo(tb,g),mat(TM.mats[g.m],tx)));
+// The source model contains giant reversed/hovering sponsor billboards.
+// Keep the circuit, kerbs and scenery, but omit branded sign meshes.
+const raceSignMaterials=new Set([15,16,17,40,45,47,51,75,76,79,80,81,82,83,84,85,98,104,109,114]);
+for(const g of TM.groups){
+ if(raceSignMaterials.has(g.m))continue;
+ tg.add(new THREE.Mesh(mkGeo(tb,g),mat(TM.mats[g.m],tx)));
+}
 for(const p of CM.parts){const g=new THREE.Group(),inn=new THREE.Group();g.position.set(p.o[0],p.o[1],p.o[2]);g.add(inn);
 for(const gr of p.groups){const m=CM.mats[gr.m],geo=mkGeo(cb,gr);let mt;if(m.n.indexOf('generics_lcd')==0){fixLCD(geo);mt=new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide})}else mt=mat(m,cx,1);const mesh=new THREE.Mesh(geo,mt);inn.add(mesh);if(p.name==='body'&&m.n==='mercedes_paint2.007')haloMesh=mesh;}
 car.add(g);if(p.name[0]=='w'){wh.push(inn);if(p.o[2]>0)fw.push(g)}if(p.name=='sw')sw=g}
@@ -235,3 +241,4 @@ $('touchCamera').addEventListener('click',()=>{if(state==='run'||state==='count'
 syncSettingsUI();
 
 let pt=performance.now();let acc=0,cn=0;(function loop(n){requestAnimationFrame(loop);const rd=(n-pt)/1000,dt=Math.min(rd,.05);pt=n;if(document.hidden||state==='paused')return;acc+=rd;if(++cn==40){const av=acc/cn;acc=0;cn=0;if(av>.026&&rsc>.5){rsc=Math.max(.5,rsc-.08);rs()}else if(av<.0175&&rsc<1){rsc=Math.min(1,rsc+.04);rs()}}update(dt);updateRain(dt);render(dt)})(pt);
+document.addEventListener('contextmenu',e=>e.preventDefault());

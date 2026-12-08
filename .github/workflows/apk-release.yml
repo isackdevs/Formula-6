@@ -1,0 +1,36 @@
+name: Android APK release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci && npm test && npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Assemble installable release variant
+        run: gradle -p android :app:assembleRelease --no-daemon
+      - name: Copy requested artifact name
+        run: cp android/app/build/outputs/apk/release/app-release.apk apk-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-release
+          path: apk-release.apk
+          if-no-files-found: error
