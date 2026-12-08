@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import OPEN_IMG from './assets/opening.jpg';
+import START_TITLE from './assets/start-title.png';
 import OPEN_VID from './assets/opening.mp4';
 import playVid from './assets/play.mp4';
 import menuVid from './assets/menu.mp4';
@@ -102,12 +103,15 @@ const setItems=[
 const sett=makeScreen(VIDS.settings,setItems,[[26,270,458,30],[535,546,312,50]],2.4);
 function setW(i){state.weather=i;ticks.forEach((t,j)=>{if(j===i)t.k=0;});}
 
-// start screen: the title cropped from the intro video's last frame, plus a prompt
+// Use a pre-rendered transparent title so an undecoded video frame never flashes black.
 const startG=new THREE.Group();scene.add(startG);
-const tm=new THREE.ShaderMaterial({uniforms:{map:{value:menu.tex},tint:{value:0},m0:{value:mr(null)},m1:{value:mr(null)}},vertexShader:keyVert,fragmentShader:keyFrag,transparent:true,depthTest:false});
-const tg=new THREE.PlaneGeometry(VW,228);
-tg.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([0,1-60/792,1,1-60/792,0,1-288/792,1,1-288/792]),2));
-startG.add(at(new THREE.Mesh(tg,tm),561,320,5));
+const titleMesh=at(new THREE.Mesh(new THREE.PlaneGeometry(VW,228),new THREE.MeshBasicMaterial({transparent:true,depthTest:false})),561,320,5);
+titleMesh.visible=false;
+startG.add(titleMesh);
+const titleTexture=new THREE.TextureLoader().load(START_TITLE,()=>{
+  if(!disposed)titleMesh.visible=true;
+});
+titleMesh.material.map=titleTexture;
 const pc=document.createElement('canvas');pc.width=1024;pc.height=96;const pcx=pc.getContext('2d');
 pcx.fillStyle='#111';pcx.font='700 44px "Trebuchet MS",system-ui,sans-serif';pcx.textAlign='center';pcx.textBaseline='middle';pcx.fillText('Click or press any key to begin',512,48);
 const promptM=at(new THREE.Mesh(new THREE.PlaneGeometry(720,67.5),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(pc),transparent:true,depthTest:false})),561,480,5);startG.add(promptM);
@@ -154,7 +158,6 @@ function go(to){cur=to;menu.stage.visible=to==='menu'||to==='play';sett.stage.vi
 listen(backBtn,'click',()=>go('menu'));
 function begin(){if(cur!=='start')return;cur='menu';kbd=false;startG.visible=false;menu.stage.visible=true;[menu,sett,plays].forEach(s=>{s.v.muted=false;s.v.volume=state.vol;});menu.v.currentTime=0;menu.v.play().catch(()=>{});hint.textContent='Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.';hint.style.display='';}
 menu.stage.visible=false;hint.style.display='none';
-listen(menu.v,'loadedmetadata',()=>{if(cur==='start')menu.v.currentTime=Math.max(0,menu.v.duration-.05);});
 listen(menu.v,'ended',()=>{});
 
 let S=1,mx=-1e4,my=-1e4,sel=-1,kbd=false,par=0,drag=false;
@@ -302,7 +305,7 @@ raf(frame);
       const materials=Array.isArray(obj.material)?obj.material:[obj.material];
       materials.forEach(m=>m?.dispose());
     });
-    [menu.tex,sett.tex,plays.tex,ltex,promptM.material.map].forEach(t=>t.dispose());
+    [menu.tex,sett.tex,plays.tex,ltex,promptM.material.map,titleTexture].forEach(t=>t.dispose());
     renderer.dispose();
     ac?.close();
   };
