@@ -5,6 +5,11 @@ html,body,#root,#root main{margin:0;width:100%;height:100%;background:var(--bg);
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #back{display:none;position:fixed;left:calc(14px + env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));font:700 15px/1 "Trebuchet MS",system-ui,sans-serif;padding:10px 20px;color:#111;background:#ffe600;border:4px solid #c4161c;border-radius:6px;cursor:pointer}
 #back:hover,#back:focus-visible{outline:4px solid #ffd400;outline-offset:3px}
+#menuDifficulty:not([hidden]){position:fixed;z-index:20;right:clamp(10px,4vw,48px);bottom:clamp(45px,6vh,78px);display:flex;align-items:center;gap:6px;padding:9px 12px;background:#101820e8;border:2px solid #d21823;border-radius:8px;color:white;box-shadow:0 6px 22px #0008;font:700 12px system-ui,sans-serif}
+#menuDifficulty strong{margin-right:6px;white-space:nowrap}
+#menuDifficulty button{padding:9px 11px;border:1px solid #87a5af;border-radius:5px;color:#fff;background:#253743;font:800 12px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+#menuDifficulty button.selected{background:#bc1b27;border-color:#fff}
+@media(max-width:700px){#menuDifficulty:not([hidden]){left:8px;right:8px;justify-content:center;bottom:45px}#menuDifficulty strong{font-size:10px}#menuDifficulty button{padding:8px 6px;font-size:11px}}
 #hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;font:600 13px/1.2 "Trebuchet MS",system-ui,sans-serif;color:#2c3a2c;opacity:.7;pointer-events:none}
 /* Both media elements share the same centered frame so the logo does not jump. */
 #loadscr,#cinscr{display:none;position:fixed;inset:0;background:#000;z-index:100;align-items:center;justify-content:center}

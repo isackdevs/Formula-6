@@ -1,0 +1,72 @@
+// Lightweight, deterministic 13-car Mercedes grid. The player occupies slot 13.
+// Shared instanced geometry keeps the complete field to a handful of draw calls.
+const RaceAI=(()=>{
+ const BOT_SLOTS=[14,11,12,9,10,7,8,5,6,3,4,1,2];
+ const DIFFICULTY={easy:.78,normal:1,hard:1.19};
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ return class {
+  constructor(THREE,scene,CL,hl,Y0){
+   this.THREE=THREE;this.CL=CL;this.hl=hl;this.Y0=Y0;
+   this.distance=new Float64Array(CL.n+1);
+   for(let i=0;i<CL.n;i++)this.distance[i+1]=this.distance[i]+Math.hypot(CL.x[(i+1)%CL.n]-CL.x[i],CL.z[(i+1)%CL.n]-CL.z[i]);
+   this.length=this.distance[CL.n];this.difficulty='normal';
+   this.bots=BOT_SLOTS.map((slot,i)=>({id:'NPC '+(i+1),slot,s:-Math.floor((slot-1)/2)*5,speed:0,lane:slot%2? -1.8:1.8,targetLane:slot%2?-1.8:1.8,pass:0,position:null}));
+   this.parts=[];const add=(geo,material,transforms)=>{
+    const mesh=new THREE.InstancedMesh(geo,material,this.bots.length*transforms.length);
+    mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);
+    this.parts.push({mesh,transforms});
+   };
+   const silver=new THREE.MeshLambertMaterial({color:0xaebdc0}),cyan=new THREE.MeshLambertMaterial({color:0x00b9af}),black=new THREE.MeshLambertMaterial({color:0x111619});
+   const part=(x,y,z,rx=0,ry=0,rz=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)),new THREE.Vector3(1,1,1));
+   add(new THREE.BoxGeometry(1.24,.24,2.75),silver,[part(0,.46,0)]);
+   add(new THREE.BoxGeometry(.48,.16,1.65),silver,[part(0,.40,1.55)]);
+   add(new THREE.BoxGeometry(1.65,.08,.30),cyan,[part(0,.33,2.15),part(0,.82,-1.62)]);
+   add(new THREE.BoxGeometry(.58,.20,.75),black,[part(0,.68,-.35)]);
+   add(new THREE.CylinderGeometry(.34,.34,.25,10),black,[-1,1].flatMap(x=>[-1.05,1.08].map(z=>part(x*.8,.34,z,0,0,Math.PI/2))));
+   this.root=new THREE.Object3D();this.tmp=new THREE.Matrix4();
+   this.placeAll();
+  }
+  sample(s,lane){
+   let d=((s%this.length)+this.length)%this.length;
+   let lo=0,hi=this.CL.n;
+   while(lo+1<hi){let mid=(lo+hi)>>1;if(this.distance[mid]<=d)lo=mid;else hi=mid}
+   const i=lo,j=(i+1)%this.CL.n,t=clamp((d-this.distance[i])/(this.distance[i+1]-this.distance[i]||1),0,1);
+   const dx=this.CL.x[j]-this.CL.x[i],dz=this.CL.z[j]-this.CL.z[i],len=Math.hypot(dx,dz)||1;
+   return {x:this.CL.x[i]+dx*t-dz/len*lane,z:this.CL.z[i]+dz*t+dx/len*lane,y:this.hl(i,lane)-this.Y0+.04,heading:Math.atan2(dx,dz),index:i};
+  }
+  update(dt,active,playerX,playerZ){
+   if(active){
+    const difficulty=DIFFICULTY[this.difficulty]||1;
+    for(const [i,bot] of this.bots.entries()){
+     const point=this.sample(bot.s,bot.lane),next=this.sample(bot.s+24,bot.lane);
+     const bend=Math.abs(Math.atan2(Math.sin(next.heading-point.heading),Math.cos(next.heading-point.heading)));
+     const cornerLimit=clamp(90-bend*115,30,90);
+     const target=Math.min(cornerLimit,(64+i%5*2)*difficulty);
+     bot.speed+=clamp(target-bot.speed,-19*dt,11*dt);
+     // Choose an adjacent safe lane before passing a slower car. Keep a smooth
+     // lateral animation, never teleport between lanes or alter the circuit.
+     let ahead=null;
+     for(const other of this.bots){const gap=other.s-bot.s;if(other!==bot&&gap>0&&gap<12&&Math.abs(other.lane-bot.lane)<2.3){ahead=other;break}}
+     if(ahead&&bot.speed>ahead.speed+1&&bot.pass<=0){bot.pass=3;bot.targetLane=bot.lane<0?1.85:-1.85}
+     if(bot.pass>0){bot.pass-=dt;if(bot.pass<=0)bot.targetLane=bot.slot%2?-1.8:1.8}
+     if(Math.hypot(point.x-playerX,point.z-playerZ)<5)bot.targetLane=bot.lane<0?-2.8:2.8;
+     bot.lane+=clamp(bot.targetLane-bot.lane,-1.8*dt,1.8*dt);
+     bot.s+=Math.max(0,bot.speed)*dt;
+    }
+   }
+   this.placeAll();
+  }
+  placeAll(){
+   for(const part of this.parts){
+    for(let i=0;i<this.bots.length;i++){
+     const bot=this.bots[i],point=this.sample(bot.s,bot.lane);bot.position=point;
+     this.root.position.set(point.x,point.y,point.z);this.root.rotation.set(0,point.heading,0);this.root.updateMatrix();
+     part.transforms.forEach((offset,j)=>{this.tmp.multiplyMatrices(this.root.matrix,offset);part.mesh.setMatrixAt(i*part.transforms.length+j,this.tmp)});
+    }
+    part.mesh.instanceMatrix.needsUpdate=true;
+   }
+  }
+  setDifficulty(value){if(DIFFICULTY[value])this.difficulty=value}
+  dispose(scene){for(const {mesh} of this.parts){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose()}}
+ };
+})();

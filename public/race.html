@@ -9,6 +9,11 @@
 <body>
   <canvas id="c" aria-label="Sepang race track"></canvas>
   <div id="info" class="hud"><b id="spd">0 km/h</b><span id="gr">Gear N</span><br><span id="lp">Lap –</span><br><span id="cur">Time 0:00.000</span><br><span id="lst">Last –</span><br><span id="bst">Best –</span></div>
+  <aside id="timingTower" aria-label="Live F6 timing, fourteen Mercedes drivers">
+    <div class="timingBrand"><b>F6</b><span>WORLD CHAMPIONSHIP</span></div>
+    <div id="towerLap" class="timingHeader">RACE · LAP 1</div>
+    <div id="timingRows"></div>
+  </aside>
   <canvas id="mini" class="hud" width="200" height="130"></canvas>
   <div id="gridStatus" class="hud">ON THE GRID</div>
   <div id="lights" class="hud" aria-label="Five start lights"><i></i><i></i><i></i><i></i><i></i></div>
@@ -36,6 +41,11 @@
           <button type="button" data-weather="1">CLOUDY</button>
           <button type="button" data-weather="2">RAINY</button>
         </fieldset>
+        <fieldset><legend>NPC difficulty</legend>
+          <button type="button" data-difficulty="easy">EASY</button>
+          <button type="button" data-difficulty="normal">NORMAL</button>
+          <button type="button" data-difficulty="hard">HARD</button>
+        </fieldset>
         <label class="haloToggle" for="pauseHalo">Halo <input id="pauseHalo" type="checkbox" checked></label>
         <button id="pauseBack" type="button">BACK</button>
       </div>
@@ -43,6 +53,8 @@
   </div>
   <script src="/three.min.js"></script>
   <script src="/race-data.js"></script>
+  <script src="/race-ai.js"></script>
+  <script src="/race-timing.js"></script>
   <script src="/race.js"></script>
 </body>
 </html>

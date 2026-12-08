@@ -19,17 +19,19 @@ function element(id){
     classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),toggle:(x,on)=>on?classes.add(x):classes.delete(x),contains:x=>classes.has(x)},
     addEventListener:(type,fn)=>{(events[type]??=[]).push(fn)},
     dispatch:(type,event={})=>(events[type]||[]).forEach(fn=>fn(event)),
-    getContext:()=>ctx2d,setPointerCapture(){},
+    getContext:()=>ctx2d,setPointerCapture(){},appendChild(child){this.children.push(child);return child},
+    append(...children){children.forEach(child=>this.appendChild(child))},offsetWidth:200,
   };
   if(id==='lights')el.children=Array.from({length:5},()=>({classList:{toggle(){}}}));
   elements.set(id,el);return el;
 }
 const buttons=Array.from({length:3},(_,i)=>Object.assign(element(`weather${i}`),{dataset:{weather:String(i)}}));
+const difficultyButtons=['easy','normal','hard'].map((id,i)=>Object.assign(element(`difficulty${i}`),{dataset:{difficulty:id}}));
 const drives=['a','d','s','w'].map(k=>Object.assign(element(`drive${k}`),{dataset:{drive:k}}));
 const listeners={},messages=[],frames=[];
 const document={hidden:false,getElementById:element,addEventListener(){},
-  createElement:()=>({width:200,height:130,getContext:()=>ctx2d}),
-  querySelectorAll:selector=>selector==='[data-weather]'?buttons:selector==='[data-drive]'?drives:[],
+  createElement:tag=>Object.assign(element(`created${elements.size}`),{tagName:tag,width:200,height:130}),
+  querySelectorAll:selector=>selector==='[data-weather]'?buttons:selector==='[data-difficulty]'?difficultyButtons:selector==='[data-drive]'?drives:[],
 };
 const window={AudioContext:class{constructor(){throw Error('No sound device in smoke test')}},addEventListener:(type,fn)=>{(listeners[type]??=[]).push(fn)}};
 const box={THREE:{...Three,WebGLRenderer:Renderer},Image:FakeImage,document,window,innerWidth:1280,innerHeight:720,
@@ -40,10 +42,15 @@ const box={THREE:{...Three,WebGLRenderer:Renderer},Image:FakeImage,document,wind
   setTimeout:()=>0,clearTimeout:()=>{},console};
 const context=vm.createContext(box);
 vm.runInContext(fs.readFileSync('public/race-data.js','utf8'),context);
+vm.runInContext(fs.readFileSync('public/race-ai.js','utf8'),context);
+vm.runInContext(fs.readFileSync('public/race-timing.js','utf8'),context);
 vm.runInContext(fs.readFileSync('public/race.js','utf8'),context);
 await new Promise(resolve=>setTimeout(resolve,500));
 assert(messages.some(m=>m.type==='race-ready'),'Track and car must finish loading');
 assert.equal(vm.runInContext('ready',context),true);
+assert.equal(vm.runInContext('ai.bots.length',context),13,'Thirteen NPC cars plus the player fill fourteen slots');
+assert.equal(vm.runInContext('timing.rows.size',context),14,'Tower has exactly fourteen drivers');
+assert.equal(vm.runInContext('ai.parts.every(part=>part.mesh.isInstancedMesh)',context),true,'NPCs share efficient instanced car geometry');
 assert.equal(vm.runInContext('carDecals.visible',context),false,
   'Cockpit camera must not project mirrored car sponsorship over the grandstand');
 assert.equal(vm.runInContext('sc.children.find(child=>child.isGroup && child!==car).children.length',context),
@@ -68,6 +75,11 @@ step(180);
 assert.equal(vm.runInContext('v',context),0,'Car must not move while lights are red');
 step(210);
 assert.equal(vm.runInContext('state',context),'run');
+assert(vm.runInContext('ai.bots[0].speed',context)>0,'Mercedes NPCs leave the grid after lights out');
+const npcProgress=vm.runInContext('ai.bots[0].s',context);
+assert(npcProgress>-30,'NPC grid progress advances along the actual circuit');
+assert(vm.runInContext("timing.rows.get('YOU').row.classList.contains('overtake-down')",context),
+  'Timing tower animates a position drop when an NPC passes the stationary player');
 element('touchCamera').dispatch('click');step(1);
 assert.equal(vm.runInContext('carDecals.visible',context),true,'Chase camera retains car livery');
 element('touchCamera').dispatch('click');step(1);
@@ -90,7 +102,10 @@ const pausedSpeed=vm.runInContext('v',context);step(30);
 assert.equal(vm.runInContext('v',context),pausedSpeed,'Pause must freeze physics');
 element('pauseOpenSettings').dispatch('click');
 buttons[1].dispatch('click');
+difficultyButtons[2].dispatch('click');
 assert.equal(vm.runInContext('settings.weather',context),1);
+assert.equal(vm.runInContext('ai.difficulty',context),'hard');
+assert(messages.some(m=>m.type==='race-settings'&&m.settings.difficulty==='hard'));
 assert(messages.some(m=>m.type==='race-settings'&&m.settings.weather===1));
 element('pauseBack').dispatch('click');
 element('pauseResume').dispatch('click');

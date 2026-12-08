@@ -96,7 +96,15 @@ function makeScreen(src,items,masks,liveAt,base=0){
  return {v,tex,stage,items,liveAt,extras:new THREE.Group()};
 }
 
-const state={vol:.7,halo:true,weather:0};
+const state={vol:.7,halo:true,weather:0,difficulty:'normal'};
+const difficultyControl=root.querySelector('#menuDifficulty');
+function setDifficulty(value){
+ if(!['easy','normal','hard'].includes(value))return;
+ state.difficulty=value;
+ difficultyControl.querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.menuDifficulty===value));
+}
+difficultyControl.querySelectorAll('button').forEach(b=>listen(b,'click',()=>setDifficulty(b.dataset.menuDifficulty)));
+setDifficulty('normal');
 const slider={x0:40,x1:470,y:285};
 const W=[0,1,2];
 const menu=makeScreen(VIDS.menu,[
@@ -157,7 +165,7 @@ const ticks=W.map(i=>{const g=new THREE.Group();const [cx,cy]=[468,[462,569,675]
  at(g,cx,cy,6);g.k=9;ex.add(g);return g;});
 
 const scr={menu,settings:sett,play:plays,start:{v:menu.v,items:[],liveAt:0}};let cur='start';
-function go(to){cur=to;menu.stage.visible=to==='menu'||to==='play';sett.stage.visible=to==='settings';plays.stage.visible=to==='play';dim.visible=to==='play';popT=0;if(to==='play'){menu.items.forEach(b=>{b.h_=0;b.ring.material.opacity=0;if(b.clone)b.clone.visible=false;});plays.v.currentTime=0;plays.v.play().catch(()=>{});}else plays.v.pause();
+function go(to){cur=to;difficultyControl.hidden=to!=='settings';menu.stage.visible=to==='menu'||to==='play';sett.stage.visible=to==='settings';plays.stage.visible=to==='play';dim.visible=to==='play';popT=0;if(to==='play'){menu.items.forEach(b=>{b.h_=0;b.ring.material.opacity=0;if(b.clone)b.clone.visible=false;});plays.v.currentTime=0;plays.v.play().catch(()=>{});}else plays.v.pause();
  if(to==='settings'){sett.v.currentTime=0;sett.v.play().catch(()=>{});}
  else{sett.v.pause();}
  backBtn.style.display=to!=='menu'?'block':'none';sel=-1;
@@ -232,7 +240,7 @@ listen(window,'message',event=>{
   if(event.origin!==location.origin||event.source!==raceFrame.contentWindow)return;
   if(event.data?.type==='race-ready'){
     raceReady=true;
-    raceFrame.contentWindow.postMessage({type:'race-config',settings:{weather:state.weather,halo:state.halo,volume:state.vol}},location.origin);
+    raceFrame.contentWindow.postMessage({type:'race-config',settings:{weather:state.weather,halo:state.halo,volume:state.vol,difficulty:state.difficulty}},location.origin);
     if(sequence==='raceStarting')raceFrame.contentWindow.postMessage({type:'prepare-race'},location.origin);
   }
   if(event.data?.type==='race-rendered'&&sequence==='raceStarting')revealRace();
@@ -241,6 +249,7 @@ listen(window,'message',event=>{
     if(settings && Number.isInteger(settings.weather)&&settings.weather>=0&&settings.weather<=2)setW(settings.weather);
     if(settings && typeof settings.halo==='boolean')state.halo=settings.halo;
     if(settings && Number.isFinite(settings.volume))state.vol=Math.max(0,Math.min(1,settings.volume));
+    if(settings && typeof settings.difficulty==='string')setDifficulty(settings.difficulty);
   }
   if(event.data?.type==='race-exit'&&sequence==='race')exitRace();
 });
@@ -272,6 +281,7 @@ function prepareFlyover(){
 function startLoading(){
   if(sequence!=='idle')return;
   sequence='loading';
+  difficultyControl.hidden=true;
   [menu.v,sett.v,plays.v].forEach(v=>v.pause());
   raceReady=false;
   raceFrame.src='/race.html'; // Load the race during the loading bar, not over either cinematic.
