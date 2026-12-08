@@ -66,3 +66,35 @@ button{font:800 15px system-ui,sans-serif;cursor:pointer;touch-action:none}butto
 @media(prefers-reduced-motion:reduce){#pauseMenu:not([hidden]),#pauseMenu:not([hidden]) .pauseCard,#pauseMain:not([hidden]) button,#pauseSettings:not([hidden])>*{animation:none}.pauseCard button,#pauseButton{transition:none}}
 
 #racePing:not([hidden]){right:14px;top:118px;z-index:7;padding:5px 9px;border-radius:5px;background:#07141fdc;color:#36dfbf;font:800 14px system-ui}#racePing.slow{color:#ff6868}
+/* Compact landscape cockpit: keep all 14 readable standings, but don't let a
+   desktop-sized broadcast panel or pedals cover the road on a phone. */
+#timingToggle{display:none}
+@media (pointer:coarse) and (orientation:landscape), (max-width:740px) and (orientation:landscape){
+  #timingTower{--timing-row-height:clamp(11px,3.8dvh,17px);left:6px;top:6px;width:154px;height:calc(60px + 14 * var(--timing-row-height));transform:none;background-size:100% 100%;box-shadow:0 3px 10px #0008;font-size:11px}
+  .timingBrand{height:38px}.timingBrand::before{left:20px;right:14px;top:3px;height:33px}.timingBrand b{font-size:23px;padding-right:5px}.timingBrand span{font-size:6px}
+  .timingHeader{height:22px;padding:3px 4px 3px 43px;font-size:12px;line-height:16px}
+  #timingRows{height:calc(14 * var(--timing-row-height))}
+  .timingRow{height:var(--timing-row-height);gap:2px;padding-right:3px}
+  .timingPosition{width:20px;min-width:20px;height:var(--timing-row-height);font-size:12px}
+  .timingStar{min-width:16px;font-size:14px}.timingName{min-width:32px;font-size:11px}
+  .timingGap{font-size:9px}.timingTrend{width:6px;font-size:8px}.timingTeam{font-size:10px}
+  #timingToggle{display:block;position:fixed;z-index:6;left:165px;top:8px;padding:0 6px;min-width:32px;height:30px;border:1px solid #718493;border-radius:6px;background:#101c2ce8;color:#fff;font-size:15px}
+  .timingCollapsed #timingTower{display:none}.timingCollapsed #timingToggle{left:6px;font-size:10px}
+  #mini{right:6px;top:6px;width:106px;height:70px}
+  #touchCamera{right:118px;top:6px;bottom:auto;width:46px;height:34px;min-width:46px;min-height:34px;border-radius:7px;font-size:11px}
+  #racePing:not([hidden]){right:6px;top:79px;padding:3px 6px;font-size:11px}
+  #info{right:6px;top:107px;padding:4px 7px;font-size:10px;line-height:1.25;border-left-width:3px}
+  #spd{font-size:16px;line-height:1.2}
+  #pauseButton{right:6px;top:208px;left:auto;width:44px;height:40px;min-width:44px;min-height:40px}
+  #touchControls .touchCluster:first-child{left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));gap:7px}
+  #touchControls .touchCluster:last-child{right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));gap:7px}
+  #touchControls [data-drive="a"],#touchControls [data-drive="d"],#touchControls [data-drive="s"],#touchControls [data-drive="w"]{width:clamp(52px,7vw,72px);height:clamp(52px,10dvh,64px);min-width:0;min-height:0;border-radius:10px;font-size:clamp(11px,1.8vw,16px)}
+  #touchControls [data-drive="a"],#touchControls [data-drive="d"]{font-size:21px}
+  #gridStatus{top:5%;font-size:clamp(14px,2.5vw,23px)}
+  #lights{top:15%;padding:8px 12px}
+  #flash{top:34%;font-size:clamp(18px,4vw,40px)}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:330px){
+  #timingTower{--timing-row-height:10px}
+  #info{top:89px}#mini{height:56px}#racePing:not([hidden]){top:63px}#pauseButton{top:180px}
+}

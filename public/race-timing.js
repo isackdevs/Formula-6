@@ -31,7 +31,7 @@ const RaceTiming=class {
   standings.forEach((driver,rank)=>{
    const {row,number,gap,trend}=this.rows.get(driver.id);
    const old=this.lastRanks.get(driver.id);
-   row.style.transform=`translateY(${rank*39}px)`;
+   row.style.transform=`translateY(calc(${rank} * var(--timing-row-height, 39px)))`;
    row.classList.toggle('leader',rank===0);
    number.textContent=String(rank+1);
    gap.textContent=rank?`+${((lead-driver.s)/leadSpeed).toFixed(1)}`:'LEADER';
