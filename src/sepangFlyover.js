@@ -1,0 +1,58 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import sepangUrl from './assets/sepang.glb?url';
+
+// Load the actual Sepang model supplied for this project, not a generated circuit.
+export async function loadSepangFlyover(){
+  const gltf=await new GLTFLoader().loadAsync(sepangUrl);
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x9bb7c8);
+  scene.add(new THREE.HemisphereLight(0xeaf6ff,0x475a43,2));
+  const sunlight=new THREE.DirectionalLight(0xfff2da,2.4);
+  sunlight.position.set(-1000,2200,1300);
+  scene.add(sunlight,gltf.scene);
+
+  const bounds=new THREE.Box3().setFromObject(gltf.scene);
+  const center=bounds.getCenter(new THREE.Vector3());
+  const size=bounds.getSize(new THREE.Vector3());
+  const radius=Math.max(size.x,size.z);
+  const camera=new THREE.PerspectiveCamera(46,1,1,Math.max(12000,radius*12));
+  const views=[
+    new THREE.Vector3(-0.55,1.25,1.25),
+    new THREE.Vector3(1.15,1.3,0.5),
+    new THREE.Vector3(0.45,1.3,-1.2)
+  ];
+  const direction=new THREE.Vector3();
+  const from=new THREE.Vector3();
+  const to=new THREE.Vector3();
+
+  return {
+    scene,camera,
+    resize(w,h){camera.aspect=w/h;camera.updateProjectionMatrix();},
+    update(seconds){
+      // Three distinct aerial angles, five seconds each, with slow drone drift.
+      const shot=Math.min(2,Math.floor(seconds/5));
+      const within=Math.min(1,Math.max(0,(seconds-shot*5)/5));
+      from.copy(views[shot]);
+      to.copy(views[Math.min(2,shot+1)]);
+      const blend=shot<2?Math.max(0,(within-.8)/.2):0;
+      const smooth=blend*blend*(3-2*blend);
+      direction.copy(from).lerp(to,smooth).normalize();
+      const portrait=Math.max(1,1.3/camera.aspect);
+      const distance=radius*1.33*portrait*(1-.08*within);
+      camera.position.copy(center).addScaledVector(direction,distance);
+      camera.lookAt(center);
+    },
+    dispose(){
+      gltf.scene.traverse(obj=>{
+        obj.geometry?.dispose();
+        const materials=Array.isArray(obj.material)?obj.material:[obj.material];
+        materials.forEach(material=>{
+          if(!material)return;
+          for(const value of Object.values(material))if(value?.isTexture)value.dispose();
+          material.dispose();
+        });
+      });
+    }
+  };
+}
