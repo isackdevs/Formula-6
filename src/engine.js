@@ -206,6 +206,7 @@ const loadPct=root.querySelector('#loadpct');
 const cinScr=root.querySelector('#cinscr');
 const cinVid=root.querySelector('#cinvid');
 const shade=root.querySelector('#sequenceShade');
+const sponsors=root.querySelector('#sepangSponsors');
 const soundButton=root.querySelector('#enableSound');
 const music=new Audio(START_MUSIC);
 music.preload='auto';
@@ -234,6 +235,7 @@ function startLoading(){
   prepareFlyover();
   loadScr.style.display='flex';
   loadScr.style.opacity='0';
+  sponsors.style.opacity='0';
   loadProgress.style.opacity='1';
   loadProgress.style.transition='';
   loadBar.style.width='0%';
@@ -275,7 +277,7 @@ function playCinematic(){
   const finish=()=>{
     cinVid.removeEventListener('playing',onPlaying);
     cinVid.removeEventListener('ended',finish);
-    // Keep the screen completely black for four seconds after the video.
+    // Keep the screen completely black for two seconds after the video.
     shade.style.transition='none';
     shade.style.display='block';
     shade.classList.add('active');
@@ -285,7 +287,7 @@ function playCinematic(){
     cinScr.style.background='transparent';
     loadScr.style.display='none';
     sequence='black';
-    later(beginMusicAndFlyover,4000);
+    later(beginMusicAndFlyover,2000);
   };
   listen(cinVid,'playing',onPlaying,{once:true});
   listen(cinVid,'ended',finish,{once:true});
@@ -313,7 +315,12 @@ function beginMusicAndFlyover(){
     // Compile the model's materials while the black overlay still covers the canvas.
     renderer.render(flyover.scene,flyover.camera);
     shade.style.transition='opacity .9s ease';
-    raf(()=>{shade.style.opacity='0';});
+    raf(()=>{
+      shade.style.opacity='0';
+      sponsors.style.opacity='1';
+    });
+    // Show the supplied sponsor artwork at the bottom for ten seconds.
+    later(()=>{sponsors.style.opacity='0';},10000);
     later(()=>{
       shade.style.opacity='1';
       shade.style.transition='opacity 1s ease';
@@ -325,6 +332,7 @@ function beginMusicAndFlyover(){
 function endSequence(fadeMs){
   go('menu');
   hint.style.display='';
+  sponsors.style.opacity='0';
   sequence='idle';
   music.pause();
   music.currentTime=0;
