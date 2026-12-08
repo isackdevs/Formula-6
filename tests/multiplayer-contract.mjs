@@ -17,6 +17,10 @@ assert.match(jsx,/profileRef\.current=profile/,'Popup reads the latest profile w
 assert.match(jsx,/subscription\.unsubscribe\(\)\};\s*\},\[root\]\)/,'Profile edits do not recreate the auth listener');
 assert.match(jsx,/\},\[user\?\.id\]\);\s*const send=/,'Auth token refresh does not reload the profile over unsaved edits');
 assert.match(jsx,/--multi-layout-height/,'Keyboard resize holds the original menu layout height');
+assert.match(jsx,/if\(connected&&socket\.current\?\.readyState===WebSocket\.OPEN\)socket\.current\.send\(JSON\.stringify\(\{type:'refresh_profile'\}\)\)/,'Saving a profile refreshes the active authenticated lobby roster');
+assert.match(jsx,/multiPanel\$\{editing&&user\?' profilePanel'/,'Edit profile uses a dedicated compact panel');
+assert.match(css,/\.multiPanel\.profilePanel\{[^}]*aspect-ratio:auto/,'Profile card height follows its fields, not the artwork aspect ratio');
+assert.match(css,/@media\(pointer:coarse\)\{\.titleProfile\{[^}]*top:auto;left:auto;right:[^;]+;bottom:/,'Phone account buttons move to the bottom right in landscape and portrait');
 assert.match(jsx,/--multi-visible-height/,'Keyboard resize still leaves the menu scrollable');
 assert.match(css,/\.multiPanel\{[^}]*var\(--multi-layout-height/,'Panel aspect ratio does not shrink with the keyboard');
 assert.match(css,/\.multiBackdrop\{[^}]*overflow-y:auto/,'Focused fields can scroll above the keyboard');

@@ -20,6 +20,7 @@ The production website already points to `https://formula-6-lobbies.onrender.com
 
 ## Operational notes
 
+- After a racer saves an edited display name, friend username or racing number, the active lobby re-reads that profile from Supabase and updates its waiting-room roster. The host also verifies every member's latest saved profile before starting a race, so the supplied grid captions use current names/numbers instead of the identity cached when each WebSocket connected. Deploy the updated Render service as well as the website; an old lobby server will continue sending stale roster fields.
 - If another racer leaves during a race, or the current racer's WebSocket closes during a race, the race ends locally and a dismissible DX281 disconnect popup appears with the Play screen's cream surface and green grass frame. Closing the popup does not silently resume a disconnected race.
 - Render's free service may sleep, take time to wake, and drop WebSocket connections. A paid always-on instance is recommended for active races. This implementation keeps rooms **in memory on one Render instance**: a redeploy, crash, sleep, or second instance ends active rooms. Run exactly one instance; persistent rooms would require a shared store such as Redis.
 - Both players must be on the same current website build. The website's existing old-session Refresh prompt handles stale tabs.

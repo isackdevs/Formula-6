@@ -147,7 +147,10 @@ export default function Multiplayer({root}){
   }
   const value={id:user.id,username,display_name:name,abbreviation,racing_number:number,avatar_url};
   const {data,error}=await client.from('racer_profiles').upsert(value).select().single();if(error)throw error;
-  setProfile(data);setEditing(false);setPicture(null);setMessage('Profile saved.');
+  setProfile(data);setForm(data);setEditing(false);setPicture(null);setMessage('Profile saved.');
+  // The lobby WebSocket outlives profile edits. Update its authenticated
+  // roster from the saved database row, not from unsaved form text.
+  if(connected&&socket.current?.readyState===WebSocket.OPEN)socket.current.send(JSON.stringify({type:'refresh_profile'}));
  }catch(err){setMessage(err.message)}finally{setBusy(false)}};
  const addFriend=async e=>{e.preventDefault();setBusy(true);setMessage('');try{const {error}=await client.rpc('request_racer_friend',{target_username:friendName.trim().replace(/^@/,'')});if(error)throw error;
   await refreshSocial();setAdd(false);setFriendName('');setView('requests');setMessage('Friend request sent. They can accept it in Multiplayer.');
@@ -173,9 +176,9 @@ export default function Multiplayer({root}){
     </div>
    </section>
   </div>}
-  {menu&&user&&<div className="titleProfile"><span>{profile?`@${profile.username} · #${profile.racing_number}`:'PROFILE SETUP AVAILABLE'}</span><button onClick={()=>{setOpen(true);setEditing(true)}}>{profile?'EDIT PROFILE':'SET UP PROFILE'}</button>{profile&&incoming.length>0&&<button className="requestBadge" onClick={()=>{setOpen(true);setEditing(false);setView('requests')}}>FRIEND REQUESTS · {incoming.length}</button>}<button onClick={logout}>LOG OUT</button></div>}
+  {menu&&user&&!open&&<div className="titleProfile"><span>{profile?`@${profile.username} · #${profile.racing_number}`:'PROFILE SETUP AVAILABLE'}</span><button onClick={()=>{setOpen(true);setEditing(true)}}>{profile?'EDIT PROFILE':'SET UP PROFILE'}</button>{profile&&incoming.length>0&&<button className="requestBadge" onClick={()=>{setOpen(true);setEditing(false);setView('requests')}}>FRIEND REQUESTS · {incoming.length}</button>}<button onClick={logout}>LOG OUT</button></div>}
   {open&&<div className="multiBackdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget){setConfirmFriend(null);setOpen(false);setEditing(false);setAdd(false)}}}>
-   <section className="multiPanel" role="dialog" aria-modal="true" aria-label="Multiplayer">
+   <section className={`multiPanel${editing&&user?' profilePanel':''}`} role="dialog" aria-modal="true" aria-label="Multiplayer">
     <div className="multiSurface">
     {editing&&user?<div className="multiOverlay">{profileForm}</div>:<>
      <img className="multiArtwork" src={!user?signedOut:friends.length?withFriends:noFriends} alt="" />
