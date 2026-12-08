@@ -5,6 +5,7 @@ import GRID_VIDEO from './assets/startinggrid.mp4';
 import MULTI_GRID_VIDEO from './assets/multiplayer-grid.mp4';
 import MULTI_GRID_DUEL from './assets/multiplayer-grid-duel.mp4';
 import GRID_FALLBACK from './assets/grid-fallback.png';
+import GRID_PORTRAIT from './assets/grid-driver-portrait.png';
 import OPEN_IMG from './assets/opening.jpg';
 import START_TITLE from './assets/start-title.png';
 import OPEN_VID from './assets/opening.mp4';
@@ -240,7 +241,6 @@ const gridScr=root.querySelector('#gridscr');
 const gridVid=root.querySelector('#gridvid');
 const gridPlayerPlate=root.querySelector('#gridPlayerPlate');
 const multiGridIntro=root.querySelector('#multiGridIntro');
-const gridFilmPortrait=root.querySelector('#gridFilmPortrait');
 const aerialFallback=root.querySelector('#aerialFallback');
 aerialFallback.style.backgroundImage=`url(${AERIAL_IMG})`;
 let multiplayer=null;
@@ -366,7 +366,6 @@ function gridTimeline(){
 }
 function gridPosition(n){return n+(n%10===1&&n%100!==11?'ST':n%10===2&&n%100!==12?'ND':n%10===3&&n%100!==13?'RD':'TH')}
 function showGridShot(shot){
- gridFilmPortrait.hidden=!multiplayer||!shot?.slots?.includes(1);
  if(multiplayer&&shot?.slots?.includes(1)&&!gridShotShownAt)gridShotShownAt=Date.now();
  if(!shot?.slots){multiGridIntro.classList.remove('active');multiGridIntro.dataset.shot='';return;}
  if(multiGridIntro.dataset.shot===String(shot.slots[0]))return;
@@ -374,11 +373,14 @@ function showGridShot(shot){
  multiGridIntro.replaceChildren();
  shot.slots.forEach((slot,index)=>{
   const racer=multiplayer.players[slot-1],card=document.createElement('div');card.className='gridFilmDriver';
-  const place=document.createElement('strong');place.textContent=gridPosition(slot);
+  // The source film retains its exact outlined numerals at their own positions.
+  // Only its incorrect 1TH/2TH/3TH suffixes need a live correction.
+  if(slot<=3){const suffix=document.createElement('strong');suffix.className='gridFilmSuffix';suffix.textContent=gridPosition(slot).slice(-2);card.append(suffix)}
+  if(racer||multiplayer.npcs){const portrait=document.createElement('img');portrait.className='gridFilmPortrait';portrait.src=GRID_PORTRAIT;portrait.alt='';card.append(portrait)}
   const name=document.createElement('b');
   name.textContent=racer?.name||(multiplayer.npcs?`NPC ${slot-multiplayer.players.length}`:'EMPTY');
   const number=document.createElement('small');number.textContent=racer?`#${racer.number} · @${racer.username||'racer'}`:'';
-  card.append(place,name,number);multiGridIntro.append(card);
+  card.append(name,number);multiGridIntro.append(card);
  });
  multiGridIntro.hidden=false;multiGridIntro.classList.add('active');
 }
@@ -484,7 +486,7 @@ function beginGridVideo(){
   sequence='gridStarting';
   gridLastProgressWall=Date.now();gridLastTime=0;
   gridPlayerPlate.hidden=!state.profile||!!multiplayer;gridPlayerPlate.classList.remove('active');
-  multiGridIntro.hidden=true;multiGridIntro.classList.remove('active');multiGridIntro.dataset.shot='';gridFilmPortrait.hidden=true;
+  multiGridIntro.hidden=true;multiGridIntro.classList.remove('active');multiGridIntro.dataset.shot='';
   gridDuel=!!multiplayer&&!multiplayer.npcs&&multiplayer.players.length===2;
   gridVid.style.display='block';gridVid.src=multiplayer?(gridDuel?MULTI_GRID_DUEL:MULTI_GRID_VIDEO):GRID_VIDEO;
   gridSegments=multiplayer?gridTimeline():[];gridShowAt=0;gridLastSeek=0;gridShotShownAt=0;gridTransitionPending=false;
@@ -544,7 +546,7 @@ function resumeMediaAfterFocus(){
   const video=sequence==='video'?cinVid:['gridStarting','gridVideo'].includes(sequence)?gridVid:null;
   if(video?.paused&&!video.ended)video.play().catch(()=>{});
 }
-listen(gridVid,'seeking',()=>{if(multiplayer){multiGridIntro.classList.remove('active');multiGridIntro.dataset.shot='';gridFilmPortrait.hidden=true}});
+listen(gridVid,'seeking',()=>{if(multiplayer){multiGridIntro.classList.remove('active');multiGridIntro.dataset.shot=''}});
 listen(document,'visibilitychange',resumeMediaAfterFocus);
 listen(window,'focus',resumeMediaAfterFocus);
 listen(window,'pageshow',resumeMediaAfterFocus);
@@ -571,7 +573,7 @@ function revealRace(){
   raceFrame.classList.add('visible');
   raf(()=>{raceFrame.style.opacity='1';gridScr.style.opacity='0';});
   later(()=>{
-    gridScr.style.display='none';multiGridIntro.hidden=true;multiGridIntro.classList.remove('active','gridFallback');gridFilmPortrait.hidden=true;aerialFallback.hidden=true;aerialFallback.classList.remove('active');
+    gridScr.style.display='none';multiGridIntro.hidden=true;multiGridIntro.classList.remove('active','gridFallback');aerialFallback.hidden=true;aerialFallback.classList.remove('active');
     music.pause();music.currentTime=0;
     soundButton.hidden=true;
     if(flyover){flyover.dispose();flyover=null;}
@@ -585,7 +587,7 @@ function exitRace(){
   raceFrame.classList.remove('visible');
   raceFrame.style.opacity='0';
   raceFrame.removeAttribute('src'); // Stops the race animation, input and engine audio.
-  gridVid.pause();gridPlayerPlate.classList.remove('active');gridScr.style.display='none';multiGridIntro.hidden=true;multiGridIntro.classList.remove('active','gridFallback');gridFilmPortrait.hidden=true;aerialFallback.hidden=true;aerialFallback.classList.remove('active');
+  gridVid.pause();gridPlayerPlate.classList.remove('active');gridScr.style.display='none';multiGridIntro.hidden=true;multiGridIntro.classList.remove('active','gridFallback');aerialFallback.hidden=true;aerialFallback.classList.remove('active');
   shade.style.display='none';shade.classList.remove('active');shade.style.opacity='0';
   music.pause();music.currentTime=0;soundButton.hidden=true;
   flyoverPromise=null; // The cinematic model was disposed when the race began.
@@ -597,7 +599,7 @@ function exitRace(){
 }
 
 function endSequence(fadeMs){
-  sequenceId++;cinVid.pause();cinScr.style.display='none';loadScr.style.display='none';multiGridIntro.hidden=true;multiGridIntro.classList.remove('active','gridFallback');gridFilmPortrait.hidden=true;aerialFallback.hidden=true;aerialFallback.classList.remove('active');
+  sequenceId++;cinVid.pause();cinScr.style.display='none';loadScr.style.display='none';multiGridIntro.hidden=true;multiGridIntro.classList.remove('active','gridFallback');aerialFallback.hidden=true;aerialFallback.classList.remove('active');
   if(!flyover)flyoverPromise=null; // Retry the model on the next play attempt.
   aerialStatus.hidden=true;
   sequence='idle';

@@ -19,7 +19,9 @@ assert.match(engine,/GRID_SHOTS\.filter\(shot=>shot\.slots\[0\]<=multiplayer\.pl
 assert.match(engine,/name\.textContent=racer\?\.name/,'Real profile display names replace baked labels');
 assert.match(engine,/if\(multiplayer&&\['gridStarting','gridVideo'\]\.includes\(sequence\)\)syncMultiplayerGrid\(true\)/,'Returning tab catches up its film without waiting');
 assert.match(engine,/Date\.now\(\)-gridShowAt/,'Multiplayer grid uses elapsed time, not tab-paused media time');
-assert.match(css,/#multiGridIntro\{display:none;position:absolute;inset:26% 7% 5%/,'Dynamic names sit in the original film rather than a detached card UI');
+assert.match(css,/#multiGridIntro\{display:none;position:absolute;inset:0/,'Captions are aligned in the film coordinate system');
+assert.match(css,/#multiGridIntro\.active\{display:block\}/,'The grid overlay does not use a separate roster layout');
+assert.match(css,/\.gridFilmDriver b\{position:absolute;top:80%/,'Names occupy the original bottom name strip');
 assert.doesNotMatch(client,/race_ready|race_go/,'Client cannot wait for a backgrounded peer');
 assert.doesNotMatch(server,/race_ready|race_go|room\.ready/,'Server does not wait on peer playback');
 assert.match(server,/room\.startAt=Date\.now\(\)\+\(room\.npcs\?92000:/,'Server allows the full NPC film before a shared start');
@@ -30,10 +32,12 @@ assert.match(race,/if\(!touchDisplay\|\|!multiplayerConfig\|\|n-lastMobileRender
 assert(fs.statSync('src/assets/multiplayer-grid-duel.mp4').size>50000,'Two-driver clip is pre-encoded from the original film');
 assert(fs.statSync('src/assets/grid-driver-portrait.png').size>20000,'The person in the supplied film is retained');
 assert(fs.statSync('src/assets/grid-fallback.png').size>20000,'Video failure still shows the supplied grid frame');
-assert.match(css,/#gridFilmPortrait\{position:absolute;left:13\.4%/,'Portrait is placed to the right of the moving white border');
+assert.match(css,/\.gridFilmDriver:last-child \.gridFilmPortrait\{left:0;width:85%\}/,'The right-hand occupied slot gets the same supplied-film portrait without crossing the border');
+assert.match(css,/mix-blend-mode:screen/,'Portrait does not cover the original outlined white position numeral');
 const film=fs.readFileSync('src/assets/multiplayer-grid.mp4');
 assert(film.length>100000,'Derived source footage is present, not a procedural replacement');
 const generator=fs.readFileSync('scripts/make-multiplayer-grid.py','utf8');
+assert.match(generator,/Preserve the exact moving film lettering for 4TH/, 'Position glyphs are preserved from the film, not retypeset with the wrong font');
 assert.match(generator,/source='src\/assets\/startinggrid\.mp4'/,'Corrected film is made from the supplied starting-grid footage');
 assert.match(generator,/lines\.append\(\(x,image\[140:720,x-2:x\+3\]\.copy\(\)\)\)/,'Both sliding border lines are restored through the full height');
 console.log('Multiplayer film contract passed: original video composition, real names and positions, independent start and Mercedes LOD.');
