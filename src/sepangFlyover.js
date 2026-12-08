@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'meshoptimizer';
 import sepangUrl from './assets/sepang.glb?url';
 import grassUrl from './assets/sepang-grass.png';
 
 // Load the actual Sepang model supplied for this project, not a generated circuit.
 export async function loadSepangFlyover(){
-  const gltf=await new GLTFLoader().loadAsync(sepangUrl);
+  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(sepangUrl);
   const scene=new THREE.Scene();
   scene.background=new THREE.Color(0x62675e);
   scene.add(new THREE.HemisphereLight(0xdde9ea,0x536b4c,1.35));
