@@ -164,7 +164,7 @@ menu.stage.visible=false;hint.style.display='none';
 listen(menu.v,'ended',()=>{});
 
 let S=1,mx=-1e4,my=-1e4,sel=-1,kbd=false,par=0,drag=false;
-let flyover=null,flyoverPromise=null,flyoverStart=0,returnStart=0,sequence='idle';
+let flyover=null,flyoverPromise=null,flyoverStart=0,sequence='idle';
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);
  cam.left=-w/2;cam.right=w/2;cam.top=h/2;cam.bottom=-h/2;cam.updateProjectionMatrix();
  S=Math.min(w/VW,h/VH)*1.02;[menu,sett].forEach(s=>s.stage.scale.setScalar(S));plays.stage.scale.setScalar(S*PSC);startG.scale.setScalar(S);dim.scale.set(w,h,1);bgU.res.value.set(w,h);flyover?.resize(w,h);}
@@ -208,6 +208,8 @@ const cinScr=root.querySelector('#cinscr');
 const cinVid=root.querySelector('#cinvid');
 const gridScr=root.querySelector('#gridscr');
 const gridVid=root.querySelector('#gridvid');
+const raceFrame=root.querySelector('#raceframe');
+let raceReady=false,raceFadeStart=0;
 const shade=root.querySelector('#sequenceShade');
 const sponsors=root.querySelector('#sepangSponsors');
 const soundButton=root.querySelector('#enableSound');
@@ -218,7 +220,13 @@ cinVid.src=OPEN_VID;
 gridVid.src=GRID_VIDEO;
 gridVid.muted=true; // The uninterrupted startinggrid.mp3 is the only soundtrack.
 gridVid.preload='auto';
-listen(gridVid,'ended',()=>{if(sequence==='gridVideo')beginReturnFlyover();});
+listen(gridVid,'ended',()=>{if(sequence==='gridVideo'||sequence==='gridStarting')beginRaceTransition();});
+listen(window,'message',event=>{
+  if(event.origin===location.origin&&event.source===raceFrame.contentWindow&&event.data?.type==='race-ready'){
+    raceReady=true;
+    if(sequence==='raceStarting')revealRace();
+  }
+});
 listen(soundButton,'click',()=>{
   music.play().then(()=>{soundButton.hidden=true;}).catch(()=>{});
 });
@@ -337,6 +345,8 @@ function beginGridVideo(){
   if(sequence!=='flyover')return;
   sequence='gridStarting';
   gridVid.currentTime=0;
+  raceReady=false;
+  raceFrame.src='/race.html'; // Preload the circuit and car while the grid film plays.
   gridScr.style.display='flex';
   gridScr.style.opacity='0';
   const reveal=()=>{
@@ -347,17 +357,32 @@ function beginGridVideo(){
   gridVid.play().then(reveal).catch(error=>{
     console.error('Starting-grid video could not play',error);
     gridScr.style.display='none';
-    beginReturnFlyover();
+    beginRaceTransition();
   });
 }
 
-function beginReturnFlyover(){
+function beginRaceTransition(){
   if(!['gridVideo','gridStarting'].includes(sequence))return;
-  sequence='returnFlyover';
-  returnStart=performance.now();
-  flyover.update(5);
-  gridScr.style.opacity='0';
-  later(()=>{gridVid.pause();gridScr.style.display='none';},1000);
+  sequence='raceStarting';
+  // Hold the final grid frame if the car/track need more time to load.
+  gridVid.pause();
+  if(raceReady)revealRace();
+}
+
+function revealRace(){
+  if(sequence!=='raceStarting'||disposed)return;
+  sequence='race';
+  raceFadeStart=performance.now();
+  raceFrame.classList.add('visible');
+  raf(()=>{raceFrame.style.opacity='1';gridScr.style.opacity='0';});
+  later(()=>{
+    gridScr.style.display='none';
+    music.pause();music.currentTime=0;
+    soundButton.hidden=true;
+    if(flyover){flyover.dispose();flyover=null;}
+    raceFrame.focus();
+    raceFrame.contentWindow?.postMessage({type:'start-race'},location.origin);
+  },1000);
 }
 
 function endSequence(fadeMs){
@@ -381,31 +406,23 @@ function frame(now){
  if(disposed)return;
  const dt=Math.min((now-last)/1000,.05);last=now;
  bgU.t.value+=dt;bgU.px.value+=(par-bgU.px.value)*.05;
- if(sequence==='flyover'||sequence==='gridStarting'||sequence==='returnFlyover'){
-  if(sequence==='returnFlyover'){
-    const elapsed=now-returnStart;
-    flyover.update(5+elapsed/1000);
-    const remaining=5000-elapsed;
-    music.volume=state.vol*Math.max(0,Math.min(1,remaining/1200));
-    if(remaining<=1200&&shade.style.opacity!=='1'){
-      shade.style.display='block';
-      shade.classList.add('active');
-      shade.style.transition='opacity 1.2s ease';
-      shade.style.opacity='1';
-    }
-    if(remaining<=0){endSequence(900);raf(frame);return;}
-  }else{
-    const elapsed=now-flyoverStart;
-    flyover.update(elapsed/1000);
-    if(sequence==='flyover'&&elapsed>=15000)beginGridVideo();
-  }
+ if(sequence==='race'){
+  music.volume=state.vol*Math.max(0,1-(now-raceFadeStart)/950);
+  raf(frame);
+  return;
+ }
+ if(sequence==='flyover'||sequence==='gridStarting'||sequence==='raceStarting'){
+  const elapsed=now-flyoverStart;
+  flyover.update(elapsed/1000);
+  if(sequence==='flyover'&&elapsed>=15000)beginGridVideo();
   renderer.render(flyover.scene,flyover.camera);
   raf(frame);
   return;
  }
  if(sequence==='gridVideo'&&gridVid.duration&&gridVid.currentTime>=gridVid.duration-1.2){
-   beginReturnFlyover();
+   beginRaceTransition();
  }
+
 
  if(cur==='play'){popT=Math.min(1,popT+dt/.22);const e=1-Math.pow(1-popT,3);plays.stage.scale.setScalar(S*PSC*(.86+.14*e));dim.material.opacity=.5*e;}
  if(cur==='start')promptM.material.opacity=.55+.45*Math.sin(now/450);
@@ -447,6 +464,7 @@ raf(frame);
     music.pause();
     music.removeAttribute('src');
     flyover?.dispose();
+    raceFrame.removeAttribute('src');
     scene.traverse(obj=>{
       obj.geometry?.dispose();
       const materials=Array.isArray(obj.material)?obj.material:[obj.material];
