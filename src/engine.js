@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {loadSepangFlyover} from './sepangFlyover';
+import START_MUSIC from '../startinggrid.mp3';
 import OPEN_IMG from './assets/opening.jpg';
 import START_TITLE from './assets/start-title.png';
 import OPEN_VID from './assets/opening.mp4';
@@ -161,9 +163,10 @@ menu.stage.visible=false;hint.style.display='none';
 listen(menu.v,'ended',()=>{});
 
 let S=1,mx=-1e4,my=-1e4,sel=-1,kbd=false,par=0,drag=false;
+let flyover=null,flyoverPromise=null,flyoverStart=0,sequence='idle';
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);
  cam.left=-w/2;cam.right=w/2;cam.top=h/2;cam.bottom=-h/2;cam.updateProjectionMatrix();
- S=Math.min(w/VW,h/VH)*1.02;[menu,sett].forEach(s=>s.stage.scale.setScalar(S));plays.stage.scale.setScalar(S*PSC);startG.scale.setScalar(S);dim.scale.set(w,h,1);bgU.res.value.set(w,h);}
+ S=Math.min(w/VW,h/VH)*1.02;[menu,sett].forEach(s=>s.stage.scale.setScalar(S));plays.stage.scale.setScalar(S*PSC);startG.scale.setScalar(S);dim.scale.set(w,h,1);bgU.res.value.set(w,h);flyover?.resize(w,h);}
 listen(window,'resize',resize);resize();
 
 const A=()=>scr[cur];
@@ -175,12 +178,13 @@ let ac;function blip(f=660){try{ac=ac||new (window.AudioContext||window.webkitAu
 function press(i){const it=A().items[i];if(!it||!live())return;it.k=0;it.act();blip(520+i*90);}
 function setVol(){state.vol=Math.max(0,Math.min(1,(vx()-slider.x0)/trackW));}
 listen(cv,'pointermove',e=>{mx=e.clientX;my=e.clientY;kbd=false;par=(e.clientX/innerWidth-.5)*.06;if(drag)setVol();});
-listen(cv,'pointerdown',e=>{mx=e.clientX;my=e.clientY;kbd=false;if(cur==='start'){begin();return;}const m=scr.menu.v;if(m.paused&&!m.ended&&cur==='menu')m.play();
+listen(cv,'pointerdown',e=>{mx=e.clientX;my=e.clientY;kbd=false;if(cur==='start'){begin();return;}if(sequence!=='idle')return;const m=scr.menu.v;if(m.paused&&!m.ended&&cur==='menu')m.play();
  if(cur==='play'&&live()&&(vx()<-16||vx()>VW+16||vy()<-16||vy()>VH+16)){go('menu');return;}if(onSlider()){drag=true;cv.setPointerCapture(e.pointerId);setVol();return;}press(hit());});
 const endDrag=()=>{if(drag){drag=false;blip(700);}};
 listen(cv,'pointerup',endDrag);listen(cv,'pointercancel',endDrag);
 listen(cv,'pointerleave',()=>{if(!drag)mx=my=-1e4;});
 listen(window,'keydown',e=>{if(cur==='start'){if(!['Shift','Control','Alt','Meta','CapsLock'].includes(e.key)){begin();e.preventDefault();}return;}
+ if(sequence!=='idle')return;
  if(e.key==='r'||e.key==='R'){A().v.currentTime=0;A().v.play();return;}
  if(e.key==='Escape'&&cur!=='menu'){go('menu');return;}
  if(!live())return;
@@ -192,7 +196,7 @@ listen(window,'keydown',e=>{if(cur==='start'){if(!['Shift','Control','Alt','Meta
 
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// --- Loading + cinematic flow ---
+// --- Loading, cinematic, black hold and 3-angle Sepang flyover ---
 const loadScr=root.querySelector('#loadscr');
 const loadImg=root.querySelector('#loadimg');
 const loadProgress=root.querySelector('#loadprogress');
@@ -201,19 +205,47 @@ const loadLbl=root.querySelector('#loadlbl');
 const loadPct=root.querySelector('#loadpct');
 const cinScr=root.querySelector('#cinscr');
 const cinVid=root.querySelector('#cinvid');
+const shade=root.querySelector('#sequenceShade');
+const soundButton=root.querySelector('#enableSound');
+const music=new Audio(START_MUSIC);
+music.preload='auto';
 loadImg.src=OPEN_IMG;
 cinVid.src=OPEN_VID;
+listen(soundButton,'click',()=>{
+  music.play().then(()=>{soundButton.hidden=true;}).catch(()=>{});
+});
+
+function prepareFlyover(){
+  if(flyoverPromise)return;
+  flyoverPromise=loadSepangFlyover().then(model=>{
+    if(disposed){model.dispose();return null;}
+    flyover=model;
+    flyover.resize(innerWidth,innerHeight);
+    return model;
+  }).catch(error=>{
+    console.error('Sepang model could not be loaded',error);
+    return null;
+  });
+}
 
 function startLoading(){
-  go('menu'); // keep menu underneath, dim will be gone
+  if(sequence!=='idle')return;
+  sequence='loading';
+  prepareFlyover();
   loadScr.style.display='flex';
+  loadScr.style.opacity='0';
   loadProgress.style.opacity='1';
   loadProgress.style.transition='';
   loadBar.style.width='0%';
   loadPct.textContent='0%';
   loadLbl.textContent='LOADING...';
+  raf(()=>{loadScr.style.opacity='1';});
+  // The play popup remains visible under the fade; don't jump to the menu yet.
+  later(()=>{go('menu');runLoadingBar();},650);
+}
+
+function runLoadingBar(){
   const DUR=4000, START=performance.now();
-  // ease-out progress curve
   function tick(now){
     const raw=Math.min((now-START)/DUR,1);
     const eased=1-Math.pow(1-raw,2);
@@ -221,7 +253,6 @@ function startLoading(){
     loadBar.style.width=pct+'%';
     loadPct.textContent=pct+'%';
     if(raw<1){raf(tick);return;}
-    // Keep the still visible while the progress UI fades away.
     loadLbl.textContent='DONE!';
     loadProgress.style.transition='opacity .6s';
     loadProgress.style.opacity='0';
@@ -231,24 +262,30 @@ function startLoading(){
 }
 
 function playCinematic(){
+  sequence='video';
   cinScr.style.display='flex';
   cinScr.style.opacity='0';
   cinVid.muted=false;
   cinVid.volume=state.vol;
   cinVid.currentTime=0;
   const onPlaying=()=>{
-    // Crossfade only when the video can actually display a frame.
     raf(()=>{cinScr.style.opacity='1';});
     later(()=>{loadScr.style.display='none';cinScr.style.background='#000';},700);
   };
   const finish=()=>{
     cinVid.removeEventListener('playing',onPlaying);
     cinVid.removeEventListener('ended',finish);
+    // Keep the screen completely black for four seconds after the video.
+    shade.style.transition='none';
+    shade.style.display='block';
+    shade.classList.add('active');
+    shade.style.opacity='1';
     cinScr.style.display='none';
     cinScr.style.opacity='0';
     cinScr.style.background='transparent';
     loadScr.style.display='none';
-    go('menu');
+    sequence='black';
+    later(beginMusicAndFlyover,4000);
   };
   listen(cinVid,'playing',onPlaying,{once:true});
   listen(cinVid,'ended',finish,{once:true});
@@ -258,11 +295,58 @@ function playCinematic(){
   });
 }
 
+function beginMusicAndFlyover(){
+  music.currentTime=0;
+  music.volume=state.vol;
+  music.play().catch(()=>{
+    if(!disposed&&(sequence==='black'||sequence==='flyover'))soundButton.hidden=false;
+  });
+  // The scene has been loading during the bar and the video. If it is still
+  // decoding, stay black rather than revealing an empty frame.
+  flyoverPromise.then(model=>{
+    if(disposed)return;
+    if(!model){endSequence(800);return;}
+    sequence='flyover';
+    flyoverStart=performance.now();
+    flyover.update(0);
+    // Compile the model's materials while the black overlay still covers the canvas.
+    renderer.render(flyover.scene,flyover.camera);
+    shade.style.transition='opacity .9s ease';
+    raf(()=>{shade.style.opacity='0';});
+    later(()=>{
+      shade.style.opacity='1';
+      shade.style.transition='opacity 1s ease';
+    },14000);
+    later(()=>{endSequence(1000);},15000);
+  });
+}
+
+function endSequence(fadeMs){
+  go('menu');
+  sequence='idle';
+  music.pause();
+  music.currentTime=0;
+  soundButton.hidden=true;
+  shade.classList.remove('active');
+  shade.style.transition=`opacity ${fadeMs}ms ease`;
+  shade.style.opacity='0';
+  later(()=>{shade.style.display='none';},fadeMs);
+}
+
 let last=performance.now();
 function frame(now){
  if(disposed)return;
  const dt=Math.min((now-last)/1000,.05);last=now;
  bgU.t.value+=dt;bgU.px.value+=(par-bgU.px.value)*.05;
+ if(sequence==='flyover'){
+  const elapsed=now-flyoverStart;
+  flyover.update(elapsed/1000);
+  // Match the final visual fade with an audio fade into the menu.
+  music.volume=state.vol*Math.max(0,Math.min(1,(15000-elapsed)/1000));
+  renderer.render(flyover.scene,flyover.camera);
+  raf(frame);
+  return;
+ }
  if(cur==='play'){popT=Math.min(1,popT+dt/.22);const e=1-Math.pow(1-popT,3);plays.stage.scale.setScalar(S*PSC*(.86+.14*e));dim.material.opacity=.5*e;}
  if(cur==='start')promptM.material.opacity=.55+.45*Math.sin(now/450);
  if(state.vol!==lastV){lastV=state.vol;[menu.v,sett.v,plays.v].forEach(v=>v.volume=state.vol);}
@@ -300,6 +384,9 @@ raf(frame);
     listeners.forEach(off=>off());
     timers.forEach(clearTimeout);
     [menu.v,sett.v,plays.v,cinVid].forEach(v=>{v.pause();v.removeAttribute('src');v.load();});
+    music.pause();
+    music.removeAttribute('src');
+    flyover?.dispose();
     scene.traverse(obj=>{
       obj.geometry?.dispose();
       const materials=Array.isArray(obj.material)?obj.material:[obj.material];

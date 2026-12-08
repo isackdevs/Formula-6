@@ -16,4 +16,4 @@ npm run build
 npm run preview
 ```
 
-`src/App.jsx` owns the page elements; `src/engine.js` mounts the existing Three.js interaction/rendering engine into the React root and cleans it up on unmount. Styles are in `src/styles.css`. The Single Player option plays a loading sequence and opening cinematic; other game modes are not implemented yet.
+`src/App.jsx` owns the page elements; `src/engine.js` mounts the existing Three.js interaction/rendering engine into the React root and cleans it up on unmount. Styles are in `src/styles.css`. The Single Player option fades into a loading screen, plays the opening cinematic, holds a black screen for four seconds, then plays `startinggrid.mp3` over a 15-second, three-angle flyover of the supplied Sepang GLB model before fading into the title menu. If browser autoplay policy blocks the music, a tap-to-play button appears. Other game modes are not implemented yet.
