@@ -50,6 +50,10 @@ assert(messages.some(m=>m.type==='race-ready'),'Track and car must finish loadin
 assert.equal(vm.runInContext('ready',context),true);
 assert.equal(vm.runInContext('ai.bots.length',context),13,'Thirteen NPC cars plus the player fill fourteen slots');
 assert.equal(vm.runInContext('timing.rows.size',context),14,'Tower has exactly fourteen drivers');
+assert.equal(vm.runInContext("timing.rows.get('YOU').row.children[5].textContent",context),'M',
+  'Supplied-image tower shows the Mercedes marker for every driver');
+assert(fs.statSync('public/timing-tower.png').size>1000,'Tower uses cleaned, cropped user-supplied artwork');
+assert.match(fs.readFileSync('public/race.css','utf8'),/url\('\/timing-tower\.png'\)/,'Tower panel displays supplied image');
 assert.equal(vm.runInContext('ai.parts.every(part=>part.mesh.isInstancedMesh)',context),true,'NPCs share efficient instanced car geometry');
 assert.equal(vm.runInContext('carDecals.visible',context),false,
   'Cockpit camera must not project mirrored car sponsorship over the grandstand');

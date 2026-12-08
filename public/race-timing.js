@@ -1,4 +1,5 @@
-// Live 14-driver F6 timing tower. Rows move with CSS transforms on overtakes.
+// Use the supplied timing screenshot as the panel artwork; these transparent
+// live data rows glide over it when drivers change positions.
 const RaceTiming=class {
  constructor(node,ai){
   this.node=node;this.ai=ai;this.lastRanks=new Map();this.nextDraw=0;
@@ -7,11 +8,12 @@ const RaceTiming=class {
   for(const driver of this.drivers){
    const row=document.createElement('div');row.className='timingRow'+(driver.id==='YOU'?' player':'');
    const number=document.createElement('b');number.className='timingPosition';
-   const star=document.createElement('span');star.className='timingStar';star.textContent='✳';
+   const star=document.createElement('span');star.className='timingStar';star.textContent='☮';
    const name=document.createElement('strong');name.className='timingName';name.textContent=driver.id;
    const gap=document.createElement('span');gap.className='timingGap';
    const trend=document.createElement('span');trend.className='timingTrend';
-   row.append(number,star,name,gap,trend);node.appendChild(row);
+   const team=document.createElement('span');team.className='timingTeam';team.textContent='M';
+   row.append(number,star,name,gap,trend,team);node.appendChild(row);
    this.rows.set(driver.id,{row,number,gap,trend});
   }
   this.draw(-30,0,true);
@@ -24,11 +26,12 @@ const RaceTiming=class {
   const lead=standings[0].s;
   const leadSpeed=Math.max(24,standings[0].speed||60);
   const lap=Math.max(1,Math.floor(Math.max(0,lead)/this.ai.length)+1);
-  document.getElementById('towerLap').textContent='RACE · LAP '+lap;
+  document.getElementById('towerLap').textContent='LAP '+lap;
   standings.forEach((driver,rank)=>{
    const {row,number,gap,trend}=this.rows.get(driver.id);
    const old=this.lastRanks.get(driver.id);
-   row.style.transform=`translateY(${rank*28}px)`;
+   row.style.transform=`translateY(${rank*39}px)`;
+   row.classList.toggle('leader',rank===0);
    number.textContent=String(rank+1);
    gap.textContent=rank?`+${((lead-driver.s)/leadSpeed).toFixed(1)}`:'LEADER';
    if(old!==undefined&&old!==rank){

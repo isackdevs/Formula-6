@@ -4,13 +4,17 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#09121a;col
 .hud{position:fixed;pointer-events:none}
 #info{left:14px;top:14px;background:#08111bc9;border-left:4px solid #00bbae;border-radius:6px;padding:9px 13px;font-size:12px;line-height:1.65}
 #spd{display:block;font-size:22px}
-#timingTower{position:fixed;z-index:3;left:10px;top:10px;width:226px;height:442px;color:#f4f8fb;background:#10141ce8;border-top:3px solid #d20a16;box-shadow:0 8px 22px #0008;pointer-events:none;font:600 12px system-ui,sans-serif;overflow:hidden}
-.timingBrand{height:38px;display:flex;align-items:center;gap:9px;padding:4px 11px;background:#20232d}
-.timingBrand b{font:italic 900 29px/1 system-ui,sans-serif;letter-spacing:-.12em;color:#fff}.timingBrand span{font-size:8px;letter-spacing:.06em;color:#aab1ba}
-.timingHeader{height:28px;padding:5px 10px;background:#3c3f46;font-weight:900;letter-spacing:.04em}
-#timingRows{position:relative;height:392px;background:#11141bed}
-.timingRow{position:absolute;left:0;right:0;height:28px;display:flex;align-items:center;gap:6px;padding:0 6px;border-bottom:1px solid #ffffff0b;transition:transform .65s cubic-bezier(.17,.8,.24,1),background .3s;will-change:transform}
-.timingRow.player{background:#087b77a8}.timingPosition{min-width:19px;text-align:center}.timingStar{font-size:16px;color:#c7d4d6;line-height:1}.timingName{min-width:60px;font-size:11px;white-space:nowrap}.timingGap{margin-left:auto;color:#dce4e8;font-variant-numeric:tabular-nums;font-size:11px}.timingTrend{width:10px;color:#33e4c6;font-size:10px}
+/* The panel artwork is cropped directly from the supplied timing screenshot.
+   Only the original FIA/driver text is covered; live rows animate on top. */
+#timingTower{position:fixed;z-index:3;left:10px;top:10px;width:252px;height:682px;color:#f4f8fb;background:#202129 url('/timing-tower.png') 0 0/252px 682px no-repeat;box-shadow:0 8px 22px #0008;pointer-events:none;font:600 16px system-ui,sans-serif;overflow:hidden}
+.timingBrand{position:relative;height:94px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;background:transparent}
+.timingBrand::before{content:'';position:absolute;left:34px;right:28px;top:10px;height:78px;background:#202129}
+.timingBrand b,.timingBrand span{position:relative;z-index:1}.timingBrand b{font:italic 900 57px/1 system-ui,sans-serif;letter-spacing:-.13em;color:#fff;padding-right:10px}.timingBrand span{font-size:9px;letter-spacing:.08em;color:#d9dce2}
+.timingHeader{height:40px;padding:8px 10px 8px 79px;background:transparent;font:800 19px/24px system-ui,sans-serif;letter-spacing:-.02em}
+#timingRows{position:relative;height:548px;background:transparent}
+.timingRow{position:absolute;left:0;right:0;height:39px;display:flex;align-items:center;gap:4px;padding:0 5px 0 0;transition:transform .65s cubic-bezier(.17,.8,.24,1),background .3s;will-change:transform}
+.timingRow.player{box-shadow:inset 0 0 0 1px #12d7c15e}.timingPosition{width:35px;min-width:35px;height:39px;display:grid;place-items:center;font-size:20px;font-weight:500}.timingRow.leader .timingPosition{background:#e10600;color:white}
+.timingStar{min-width:25px;text-align:center;font-size:24px;color:#d2d7dc;line-height:1}.timingName{min-width:54px;font-size:16px;white-space:nowrap}.timingGap{margin-left:auto;color:#e5e7ed;font-variant-numeric:tabular-nums;font-size:13px}.timingTrend{width:9px;color:#33e4c6;font-size:10px}.timingTeam{color:#e4ce00;font-size:14px;font-weight:800}
 .timingRow.overtake-up{animation:passUp .85s ease}.timingRow.overtake-down{animation:passDown .85s ease}.timingRow.overtake-down .timingTrend{color:#ff6969}
 @keyframes passUp{0%,100%{box-shadow:none}35%{box-shadow:inset 3px 0 #28e5b4;background:#168c81}}@keyframes passDown{0%,100%{box-shadow:none}35%{box-shadow:inset 3px 0 #fa4545;background:#883138}}
 #info{left:auto;right:14px;top:157px}
@@ -34,7 +38,9 @@ button{font:800 15px system-ui,sans-serif;cursor:pointer;touch-action:none}butto
 #touchControls [data-drive="a"],#touchControls [data-drive="d"]{min-width:clamp(76px,10vw,108px);min-height:clamp(78px,13vh,104px);font-size:25px}
 #touchControls [data-drive="w"]{min-width:clamp(90px,12vw,125px);min-height:clamp(85px,15vh,116px);background:#145047ee;border-color:#35c5a7}
 #touchControls [data-drive="s"]{min-width:clamp(76px,10vw,100px);min-height:clamp(78px,13vh,104px)}
-@media(pointer:coarse),(max-width:740px){#touchControls{display:flex}#controls{display:none}#mini{width:130px;height:85px;right:8px;top:8px}#info{left:auto;right:8px;top:159px;padding:5px 8px;font-size:10px}#spd{font-size:16px}#pauseButton{left:auto;right:8px;top:285px}#timingTower{left:6px;top:6px;transform:scale(.74);transform-origin:top left}#touchCamera{right:8px;top:105px}#gridStatus{top:7%}#lights{top:24%}}
+@media(pointer:coarse),(max-width:740px){#touchControls{display:flex}#controls{display:none}#mini{width:130px;height:85px;right:8px;top:8px}#info{left:auto;right:8px;top:159px;padding:5px 8px;font-size:10px}#spd{font-size:16px}#pauseButton{left:auto;right:8px;top:285px}#timingTower{left:6px;top:6px;transform:scale(.6);transform-origin:top left}#touchCamera{right:8px;top:105px}#gridStatus{top:7%}#lights{top:24%}}
+@media(max-height:480px){#timingTower{transform:scale(.48)}}
+@media(min-width:741px) and (max-height:700px){#timingTower{transform:scale(.78);transform-origin:top left}}
 #pauseMenu[hidden],#pauseSettings[hidden],#pauseMain[hidden]{display:none}
 #pauseMenu{position:fixed;inset:0;z-index:20;background:#02080edb;display:grid;place-items:center;padding:16px;overflow:auto}
 .pauseCard{width:min(430px,100%);border:1px solid #6d818c;background:#101b29;padding:clamp(20px,4vw,34px);box-shadow:0 12px 40px #000a}
