@@ -20,6 +20,7 @@ The production website already points to `https://formula-6-lobbies.onrender.com
 
 ## Operational notes
 
+- If another racer leaves during a race, or the current racer's WebSocket closes during a race, the race ends locally and a dismissible DX281 disconnect popup appears with the Play screen's cream surface and green grass frame. Closing the popup does not silently resume a disconnected race.
 - Render's free service may sleep, take time to wake, and drop WebSocket connections. A paid always-on instance is recommended for active races. This implementation keeps rooms **in memory on one Render instance**: a redeploy, crash, sleep, or second instance ends active rooms. Run exactly one instance; persistent rooms would require a shared store such as Redis.
 - Both players must be on the same current website build. The website's existing old-session Refresh prompt handles stale tabs.
 - The server verifies the Supabase access token and racer profile on connection, checks host-only settings and the two-player start gate, validates position/speed bounds, relays the host's NPC positions, and limits state updates. Browser physics are client-driven, so this is real-time synchronization, **not tournament-grade anti-cheat**. Network latency affects apparent positions; disconnecting a racer ends the room.

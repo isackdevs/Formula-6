@@ -126,6 +126,9 @@ const RaceAI=(()=>{
       geometry=new THREE.BufferGeometry();
       for(const [name,attribute] of Object.entries(source.geometry.attributes))geometry.setAttribute(name,attribute);
       geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(lod,detail[0],detail[1]),1));
+      // The LOD index comes from the original unsplit body: strip its round
+      // head here too. The dedicated head mesh below handles Halo On/Off.
+      if(source.userData.materialName==='mercedes_paint.007')splitDriverHead(geometry)?.dispose();
      }
      const mesh=new THREE.InstancedMesh(geometry,source.material,count);
      mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

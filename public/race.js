@@ -46,6 +46,34 @@ function splitHaloMast(geo,detail=false){
  accessory.setIndex(mast);geo.setIndex(body);
  return accessory;
 }
+// The film's Mercedes includes a separate, round driver-head shell in the
+// paint atlas. When the halo is off this shell reads as the lone black orb
+// ahead of the cockpit. Split the connected component, not a rectangular
+// vertex crop: the neighbouring chassis shares the same texture and bounds.
+function splitDriverHead(geo){
+ const position=geo.attributes.position,index=geo.index.array;
+ const parent=new Int32Array(position.count);for(let i=0;i<parent.length;i++)parent[i]=i;
+ const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i};
+ for(let i=0;i<index.length;i+=3){const root=find(index[i]);parent[find(index[i+1])]=root;parent[find(index[i+2])]=root}
+ const components=new Map();
+ for(let i=0;i<index.length;i+=3){
+  const root=find(index[i]);let part=components.get(root);
+  if(!part){part={count:0,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};components.set(root,part)}
+  part.count++;
+  for(let j=0;j<3;j++)for(let axis=0;axis<3;axis++){
+   const v=position.array[index[i+j]*position.itemSize+axis];
+   part.min[axis]=Math.min(part.min[axis],v);part.max[axis]=Math.max(part.max[axis],v);
+  }
+ }
+ const head=[...components].find(([,part])=>part.count>50&&part.min[0]>-.18&&part.max[0]<.18&&
+  part.min[1]>.74&&part.max[1]<1.05&&part.min[2]>-.56&&part.max[2]<-.18);
+ if(!head)return null;
+ const body=[],round=[];
+ for(let i=0;i<index.length;i+=3)(find(index[i])===head[0]?round:body).push(index[i],index[i+1],index[i+2]);
+ const shell=new THREE.BufferGeometry();
+ for(const [name,attribute] of Object.entries(geo.attributes))shell.setAttribute(name,attribute);
+ shell.setIndex(round);geo.setIndex(body);return shell;
+}
 function mat(m,tx,car){const o={color:new THREE.Color(m.c[0],m.c[1],m.c[2]),side:THREE.DoubleSide};if(m.i>=0)o.map=tx[m.i];
 if(m.a){if(car){o.transparent=true;o.depthWrite=false;o.polygonOffset=true;o.polygonOffsetFactor=o.polygonOffsetUnits=-2}else o.alphaTest=.5}return new THREE.MeshLambertMaterial(o)}
 /* live steering-wheel screen */
@@ -73,6 +101,10 @@ if(p.name==='body'&&['generics.007','mercedes_carbon3.007','mercedes_carbon1.007
  // those in the body mesh makes them float alone when the arch is hidden.
  const bits=splitHaloMast(geo,true);
  if(bits){const part=new THREE.Mesh(bits,mt);part.userData.haloPart=true;part.userData.materialName=m.n;inn.add(part);haloDetails.push(part)}
+}
+if(p.name==='body'&&m.n==='mercedes_paint.007'){
+ const head=splitDriverHead(geo);
+ if(head){const part=new THREE.Mesh(head,mt);part.userData.haloPart=true;part.userData.materialName=m.n;part.userData.driverHead=true;inn.add(part);haloDetails.push(part)}
 }
 if(p.name==='body'&&m.n==='mercedes_detail.007'){
  const mast=splitHaloMast(geo);
