@@ -2,8 +2,8 @@
 const $=id=>document.getElementById(id),V3=THREE.Vector3,N=CL.n,Y0=CL.y[0];
 const ren=new THREE.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance'});ren.outputEncoding=THREE.sRGBEncoding;
 const touchDisplay=matchMedia('(pointer:coarse)').matches;
-const BASE=Math.min(devicePixelRatio,touchDisplay?1.2:1.25);
-let rsc=touchDisplay?.95:1;const minScale=touchDisplay?.85:.8;
+const BASE=Math.min(devicePixelRatio,touchDisplay?1.05:1.25);
+let rsc=touchDisplay?.95:1;const minScale=touchDisplay?.72:.8;
 const sc=new THREE.Scene();sc.fog=new THREE.Fog(0xcfe6f2,500,4500);
 const cam=new THREE.PerspectiveCamera(72,1,.3,5200);
 const settings={weather:0,halo:true,volume:.7,difficulty:'normal',playerName:'YOU'};
@@ -233,8 +233,8 @@ if(state==='count'){
    setTimeout(()=>{$('lights').style.display='none';$('gridStatus').style.display='none'},850)}
 }
 const run=state==='run',k=n=>K[n]||touchK[n];let thr=run&&(k('w')||k('arrowup'))?1:0,brk=run&&(k('s')||k('arrowdown')||k(' '))?1:0,str=run?((k('d')||k('arrowright'))?1:0)-((k('a')||k('arrowleft'))?1:0):0;
-if(run)gt+=dt;tpv+=(thr-tpv)*Math.min(1,dt*4);bpv+=(brk-bpv)*Math.min(1,dt*6);
-const rate=str?4/(1+v/40):6;st+=Math.max(-rate*dt,Math.min(rate*dt,str-st));
+if(run)gt+=dt;tpv+=(thr-tpv)*Math.min(1,dt*(touchDisplay?10:4));bpv+=(brk-bpv)*Math.min(1,dt*(touchDisplay?9:6));
+const rate=str?(touchDisplay?8:4)/(1+v/40):(touchDisplay?9:6);st+=Math.max(-rate*dt,Math.min(rate*dt,str-st));
 let a=tpv*(settings.weather===2?11.5:14)*(1-Math.pow(v/95,1.6))-bpv*(settings.weather===2?31:40)-.0003*v*v-(thr||brk?0:2);v=Math.max(0,v+a*dt);
 if(edge>2.5)v-=v*.9*dt;
 const my=Math.min(v/3.5*.3,26/Math.max(v,1))*(settings.weather===2?.74:1),yaw=Math.sign(st)*Math.pow(Math.abs(st),1.4)*my;h-=yaw*dt;v=Math.max(0,v-Math.abs(yaw)*v*.06*dt);
@@ -268,7 +268,7 @@ if(carDecals)carDecals.visible=chase;
 drawPeers(dt);
 car.position.set(px,py+.04,pz);car.rotation.set(-pitch,h,roll);fw.forEach(w=>w.rotation.y=-st*.35);wh.forEach(w=>w.rotation.x=spin);if(sw)sw.rotation.z=st*1.6;
 const sh=(shake*.25+v/90*.01)*(Math.random()-.5);shake=Math.max(0,shake-dt*2);car.updateMatrixWorld();
-if(chase){cam.position.copy(car.localToWorld(new V3(0,2.4,-7.5)));cam.lookAt(car.localToWorld(new V3(0,.6,4)))}else{cam.position.copy(car.localToWorld(new V3(0,(touchDisplay?1.03:.84)+sh*.3,.1)));cam.lookAt(car.localToWorld(new V3(sh,(touchDisplay?1.05:.8)+sh,6)))}
+if(chase){cam.position.copy(car.localToWorld(new V3(0,2.4,-7.5)));cam.lookAt(car.localToWorld(new V3(0,.6,4)))}else{cam.position.copy(car.localToWorld(new V3(0,.84+sh*.3,.1)));cam.lookAt(car.localToWorld(new V3(sh,.8+sh,6)))}
 cam.fov=chase?65:72+v*.12;cam.updateProjectionMatrix();sky.position.copy(cam.position);
 mm.clearRect(0,0,200,130);mm.drawImage(oc,0,0);mm.fillStyle='#00e5d1';mm.beginPath();mm.arc(mx(px),mz(pz),4.5,0,6.283);mm.fill();
 mm.fillStyle='#fff';for(const bot of ai.bots){if(!bot.position)continue;mm.fillRect(mx(bot.position.x)-2,mz(bot.position.z)-2,4,4)}
@@ -325,7 +325,7 @@ function clearInput(){
  for(const k in K)K[k]=0;
  for(const k in touchK)touchK[k]=0;
  document.querySelectorAll('[data-drive]').forEach(b=>b.classList.remove('pressed'));
- heldPointers.clear();
+ heldPointers.clear();heldTouches.clear();
 }
 function togglePause(){
  if(state==='paused'){
@@ -365,24 +365,50 @@ $('pauseVolume').addEventListener('input',e=>{settings.volume=Number(e.target.va
 $('pauseHalo').addEventListener('change',e=>{settings.halo=e.target.checked;sendSettings()});
 document.querySelectorAll('[data-weather]').forEach(b=>b.addEventListener('click',()=>{settings.weather=Number(b.dataset.weather);sendSettings()}));
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{settings.difficulty=b.dataset.difficulty;sendSettings()}));
-const heldPointers=new Map();
-document.querySelectorAll('[data-drive]').forEach(button=>{
+const heldPointers=new Map(),heldTouches=new Map();
+const driveButtons=[...document.querySelectorAll('[data-drive]')];
+function syncDrive(key){
+ const held=[...heldPointers.values(),...heldTouches.values()].includes(key);
+ touchK[key]=held?1:0;
+ driveButtons.find(button=>button.dataset.drive===key)?.classList.toggle('pressed',held);
+}
+function releaseContact(map,id){
+ const key=map.get(id);if(!key)return;
+ map.delete(id);syncDrive(key);
+}
+driveButtons.forEach(button=>{
  button.addEventListener('pointerdown',e=>{
+  // Touch Events retain two independent thumbs in Android WebView even when a
+  // second PointerEvent is cancelled by its gesture recognizer.
+  if(e.pointerType==='touch'&&'ontouchstart' in window)return;
   e.preventDefault();if(state==='paused')return;
   button.setPointerCapture(e.pointerId);heldPointers.set(e.pointerId,button.dataset.drive);
-  touchK[button.dataset.drive]=1;button.classList.add('pressed');
+  syncDrive(button.dataset.drive);
   if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});
  });
- const release=e=>{
-  const key=heldPointers.get(e.pointerId);if(!key)return;
-  heldPointers.delete(e.pointerId);
-  touchK[key]=[...heldPointers.values()].includes(key)?1:0;
-  if(!touchK[key])button.classList.remove('pressed');
- };
+ const release=e=>releaseContact(heldPointers,e.pointerId);
  button.addEventListener('pointerup',release);
  button.addEventListener('pointercancel',release);
  button.addEventListener('lostpointercapture',release);
 });
+document.addEventListener('touchstart',e=>{
+ let driving=false;
+ for(const touch of Array.from(e.changedTouches)){
+  const button=touch.target.closest?.('[data-drive]')||(touch.target.dataset?.drive?touch.target:null);
+  if(!button)continue;
+  driving=true;if(state==='paused')continue;
+  heldTouches.set(touch.identifier,button.dataset.drive);syncDrive(button.dataset.drive);
+ }
+ if(driving){e.preventDefault();if(AC&&AC.state==='suspended')AC.resume().catch(()=>{})}
+},{passive:false});
+document.addEventListener('touchmove',e=>{if(heldTouches.size)e.preventDefault()},{passive:false});
+const releaseTouches=e=>{
+ let driving=false;
+ for(const touch of Array.from(e.changedTouches)){if(heldTouches.has(touch.identifier))driving=true;releaseContact(heldTouches,touch.identifier)}
+ if(driving)e.preventDefault();
+};
+document.addEventListener('touchend',releaseTouches,{passive:false});
+document.addEventListener('touchcancel',releaseTouches,{passive:false});
 $('touchCamera').addEventListener('click',()=>{if(state==='run'||state==='count')chase=!chase});
 syncSettingsUI();
 
@@ -398,5 +424,21 @@ document.addEventListener('visibilitychange',()=>{
   pt=performance.now();
  }
 });
-let pt=performance.now();let acc=0,cn=0;(function loop(n){requestAnimationFrame(loop);const rd=(n-pt)/1000,dt=Math.min(rd,.05);pt=n;if(document.hidden||state==='paused'||state==='waiting')return;acc+=rd;if(++cn==40){const av=acc/cn;acc=0;cn=0;if(av>.03&&rsc>minScale){rsc=Math.max(minScale,rsc-.04);rs()}else if(av<.0175&&rsc<1){rsc=Math.min(1,rsc+.025);rs()}}update(dt);updateRain(dt);render(dt)})(pt);
+let pt=performance.now(),slowFrames=0,fastFrames=0;
+(function loop(n){
+ requestAnimationFrame(loop);
+ const rd=Math.max(0,(n-pt)/1000);pt=n;
+ if(document.hidden||state==='paused'||state==='waiting')return;
+ // A 20fps phone used to simulate at most 0.05s per frame, so steering and
+ // acceleration fell behind real time. Substeps preserve the actual elapsed
+ // time without one huge unstable physics step after a temporary GPU stall.
+ const elapsed=Math.min(rd,.2),steps=Math.max(1,Math.ceil(elapsed/.035)),dt=elapsed/steps;
+ if(touchDisplay){
+  slowFrames=rd>.034?slowFrames+1:0;fastFrames=rd<.019?fastFrames+1:0;
+  if(slowFrames>=16&&rsc>minScale){rsc=Math.max(minScale,rsc-.07);rs();slowFrames=0}
+  else if(fastFrames>=120&&rsc<1){rsc=Math.min(1,rsc+.025);rs();fastFrames=0}
+ }
+ for(let i=0;i<steps;i++)update(dt);
+ updateRain(elapsed);render(elapsed);
+})(pt);
 document.addEventListener('contextmenu',e=>e.preventDefault());
