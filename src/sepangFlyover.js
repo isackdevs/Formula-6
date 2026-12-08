@@ -1,21 +1,49 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import sepangUrl from './assets/sepang.glb?url';
+import grassUrl from './assets/sepang-grass.png';
+import surroundingsUrl from './assets/sepang-surroundings.jpg';
 
 // Load the actual Sepang model supplied for this project, not a generated circuit.
 export async function loadSepangFlyover(){
   const gltf=await new GLTFLoader().loadAsync(sepangUrl);
   const scene=new THREE.Scene();
-  scene.background=new THREE.Color(0x9bb7c8);
-  scene.add(new THREE.HemisphereLight(0xeaf6ff,0x475a43,2));
-  const sunlight=new THREE.DirectionalLight(0xfff2da,2.4);
+  scene.background=new THREE.Color(0xaac4cf);
+  scene.add(new THREE.HemisphereLight(0xdde9ea,0x536b4c,1.35));
+  const sunlight=new THREE.DirectionalLight(0xffefdb,1.25);
   sunlight.position.set(-1000,2200,1300);
   scene.add(sunlight,gltf.scene);
-  // The source file includes an untextured spare mesh that floats outside the circuit.
+
+  // This export has a near-white terrain texture and distant tree billboards
+  // with opaque black backgrounds. Keep its real track/buildings but repair the
+  // ground colour and hide only those broken backdrop meshes.
   const strayMesh=gltf.scene.getObjectByName('sepangmissing');
   if(strayMesh)strayMesh.visible=false;
+  const terrainMap=await new THREE.TextureLoader().loadAsync(grassUrl);
+  terrainMap.flipY=false; // GLTF textures use unflipped UVs.
+  terrainMap.encoding=THREE.sRGBEncoding;
+  let terrain=null;
+  gltf.scene.traverse(obj=>{
+    if(!obj.isMesh)return;
+    const materials=Array.isArray(obj.material)?obj.material:[obj.material];
+    if(materials.some(m=>m?.name==='Sepang1531Mtl'||m?.name==='Sepang1491Mtl'))obj.visible=false;
+    for(const material of materials){
+      if(material?.name!=='Sepang1641Mtl')continue;
+      terrain=obj;
+      material.map=terrainMap;
+      material.needsUpdate=true;
+    }
+  });
 
   const bounds=new THREE.Box3().setFromObject(gltf.scene);
+  const grassTexture=await new THREE.TextureLoader().loadAsync(surroundingsUrl);
+  grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;
+  grassTexture.repeat.set(24,24);
+  grassTexture.encoding=THREE.sRGBEncoding;
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshLambertMaterial({map:grassTexture}));
+  ground.rotation.x=-Math.PI/2;
+  ground.position.y=terrain?new THREE.Box3().setFromObject(terrain).min.y-3:bounds.min.y-3;
+  scene.add(ground);
   const center=bounds.getCenter(new THREE.Vector3());
   const size=bounds.getSize(new THREE.Vector3());
   const radius=Math.max(size.x,size.z);
@@ -42,11 +70,14 @@ export async function loadSepangFlyover(){
       const smooth=blend*blend*(3-2*blend);
       direction.copy(from).lerp(to,smooth).normalize();
       const portrait=Math.max(1,1.3/camera.aspect);
-      const distance=radius*1.22*portrait*(1-.06*within);
+      const distance=radius*.94*portrait*(1-.05*within);
       camera.position.copy(center).addScaledVector(direction,distance);
       camera.lookAt(center);
     },
     dispose(){
+      ground.geometry.dispose();
+      ground.material.dispose();
+      grassTexture.dispose();
       gltf.scene.traverse(obj=>{
         obj.geometry?.dispose();
         const materials=Array.isArray(obj.material)?obj.material:[obj.material];
