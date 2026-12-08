@@ -12,7 +12,7 @@ class Element {
 const root=new Element('grid'),document={createElement:tag=>new Element(tag)},gridVid={currentTime:0};
 let clock=100000,finished=false;
 const racer=(name,username,number)=>({name,username,number});
-const context=vm.createContext({document,multiGridIntro:root,gridVid,gridShowAt:clock,gridSegments:[],gridDuel:false,gridLastSeek:0,sequence:'gridVideo',multiplayer:{players:[racer('Zachary','zachie',67),racer('Zachary','imzachie',67)],npcs:false},Date:{now:()=>clock},Math,String,beginRaceTransition:()=>{finished=true}});
+const context=vm.createContext({document,multiGridIntro:root,gridFilmPortrait:{hidden:true},gridVid,gridShowAt:clock,gridSegments:[],gridDuel:false,gridLastSeek:0,gridShotShownAt:0,sequence:'gridVideo',multiplayer:{players:[racer('Zachary','zachie',67),racer('Zachary','imzachie',67)],npcs:false},Date:{now:()=>clock},Math,String,beginRaceTransition:()=>{finished=true}});
 vm.runInContext(code,context);
 let shots=vm.runInContext('gridTimeline()',context);
 assert.equal(shots.length,2,'Drivers-only uses the supplied film title and the last 1/2 grid shot, no NPC shots');
@@ -26,6 +26,9 @@ vm.runInContext('onGridDecoded(3.9)',context);
 assert(!root.classes.has('active'),'A stale title frame can never show 1st/2nd labels while a seek is decoding');
 vm.runInContext('onGridDecoded(33.25)',context);
 assert(root.classes.has('active'),'Captions appear after the matching shot has decoded');
+assert.equal(context.gridFilmPortrait.hidden,false,'The person from the supplied video appears in the live driver shot');
+assert.equal(context.gridShotShownAt,clock,'Minimum visible grid time begins only after a decoded driver shot');
+assert.equal(context.gridFilmPortrait.hidden,false,'The supplied film actor is restored in the grid shot');
 const cards=root.children;
 assert.deepEqual(cards.map(c=>c.children[0].textContent),['1ST','2ND']);
 assert.deepEqual(cards.map(c=>c.children[1].textContent),['Zachary','Zachary'],'Never invent different profile display names');
@@ -46,4 +49,6 @@ assert.equal(root.children[1].children[1].textContent,'NPC 1','NPCs fill only pl
 context.gridDuel=true;shots=vm.runInContext('gridTimeline()',context);assert.equal(shots[1].start,4.35,'Two-driver clip plays the final 1st/2nd shot without a runtime seek');
 root.classList.remove('active');root.dataset.shot='';gridVid.currentTime=4.4;vm.runInContext('onGridDecoded(4.4)',context);assert(!root.classes.has('active'),'Captions stay off during the actual title-to-grid cut');
 gridVid.currentTime=4.55;vm.runInContext('onGridDecoded(4.55)',context);assert(root.classes.has('active'),'Captions arrive after the first decoded grid frame');
+context.gridShowAt=0;gridVid.currentTime=0;clock=300000;vm.runInContext('syncMultiplayerGrid()',context);assert.equal(context.gridShowAt,0,'No clock runs before the first decoded mobile frame');
+vm.runInContext('onGridDecoded(0)',context);assert.equal(context.gridShowAt,clock,'Grid clock begins only when a frame actually decodes');
 console.log('Supplied grid film passed: actual 1/2 shot, correct names, no NPCs in drivers-only, and no peer-video wait.');
