@@ -19,6 +19,7 @@ export default function App(){
       </div>
     </div>
     <div id="cinscr" onContextMenu={event=>event.preventDefault()}><video id="cinvid" playsInline /></div>
+    <div id="gridscr" onContextMenu={event=>event.preventDefault()}><video id="gridvid" playsInline /></div>
     <div id="sequenceShade" />
     <img id="sepangSponsors" src={sepangSponsors} alt="PETRONAS Sepang International Circuit partners" />
     <button id="enableSound" type="button" hidden>Tap to play music</button>
