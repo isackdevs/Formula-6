@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {mountFormula6} from './engine';
 import sepangSponsors from './assets/sepang-sponsors.png';
 import './styles.css';
+import Multiplayer from './Multiplayer';
 
 export default function App(){
   const root=useRef(null);
@@ -61,6 +62,7 @@ export default function App(){
       <button type="button" data-menu-difficulty="hard">HARD</button>
     </div>
     <div id="hint">Hover a button and click it. Arrow keys and Enter work too. Press R to replay the intro.</div>
+    <Multiplayer root={root} />
     {outdated&&<div id="oldSession" role="alertdialog" aria-modal="true" aria-label="Refresh required">
       <div><p>The current session is old. Refresh the page.</p><button type="button" onClick={refresh}>Refresh</button></div>
     </div>}

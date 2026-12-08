@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {gunzipSync} from 'node:zlib';
 import * as Three from 'three';
 
 class Renderer {
@@ -22,7 +23,7 @@ function element(id){
     getContext:()=>ctx2d,setPointerCapture(){},appendChild(child){this.children.push(child);return child},
     append(...children){children.forEach(child=>this.appendChild(child))},offsetWidth:200,
   };
-  if(id==='lights')el.children=Array.from({length:5},()=>({classList:{toggle(){}}}));
+  if(id==='lights')el.children=Array.from({length:5},()=>({classList:{toggle(){},remove(){}}}));
   elements.set(id,el);return el;
 }
 const buttons=Array.from({length:3},(_,i)=>Object.assign(element(`weather${i}`),{dataset:{weather:String(i)}}));
@@ -42,6 +43,7 @@ const box={THREE:{...Three,WebGLRenderer:Renderer},Image:FakeImage,document,wind
   setTimeout:()=>0,clearTimeout:()=>{},console};
 const context=vm.createContext(box);
 vm.runInContext(fs.readFileSync('public/race-data.js','utf8'),context);
+vm.runInContext(fs.readFileSync('public/race-car-lod-meta.js','utf8'),context);
 vm.runInContext(fs.readFileSync('public/race-ai.js','utf8'),context);
 vm.runInContext(fs.readFileSync('public/race-timing.js','utf8'),context);
 vm.runInContext(fs.readFileSync('public/race.js','utf8'),context);
@@ -55,6 +57,8 @@ assert.equal(vm.runInContext("timing.rows.get('YOU').row.children[5].textContent
 assert(fs.statSync('public/timing-tower.png').size>1000,'Tower uses cleaned, cropped user-supplied artwork');
 assert.match(fs.readFileSync('public/race.css','utf8'),/url\('\/timing-tower\.png'\)/,'Tower panel displays supplied image');
 assert.equal(vm.runInContext('ai.parts.every(part=>part.mesh.isInstancedMesh)',context),true,'NPCs share efficient instanced car geometry');
+assert(vm.runInContext('ai.parts.length',context)>20,'NPCs reuse the actual multi-part Mercedes source model');
+assert.equal(vm.runInContext('ai.parts[0].mesh.geometry === car.children[0].children[0].children[0].geometry',context),true,'NPC geometry must be shared with the player car');
 assert.equal(vm.runInContext('carDecals.visible',context),false,
   'Cockpit camera must not project mirrored car sponsorship over the grandstand');
 assert.equal(vm.runInContext('sc.children.find(child=>child.isGroup && child!==car).children.length',context),
@@ -114,6 +118,19 @@ assert(messages.some(m=>m.type==='race-settings'&&m.settings.weather===1));
 element('pauseBack').dispatch('click');
 element('pauseResume').dispatch('click');
 assert.equal(vm.runInContext('state',context),'run');
-element('pauseButton').dispatch('click');element('pauseExit').dispatch('click');
+element('pauseButton').dispatch('click');
+element('pauseRestart').dispatch('click');
+assert.equal(vm.runInContext('state',context),'count','Restart race returns to five-light countdown');
+assert.equal(vm.runInContext('gt',context),0,'Restart clears elapsed race time');
+assert.equal(vm.runInContext('ai.bots[0].speed',context),0,'Restart resets Mercedes field');
+step(400);element('pauseButton').dispatch('click');element('pauseExit').dispatch('click');
 assert(messages.some(m=>m.type==='race-exit'));
+const contact=vm.runInContext('ai.contact(ai.bots[0].position.x,ai.bots[0].position.z,ai.bots[0].position.x,ai.bots[0].position.z,70,.016)',context);
+assert(contact.collision,'Player and Mercedes NPCs must physically contact');
+assert(Math.hypot(contact.x-vm.runInContext('ai.bots[0].position.x',context),contact.z-vm.runInContext('ai.bots[0].position.z',context))>=2.6,'Cars must separate instead of phasing through');
+const compressed=gunzipSync(fs.readFileSync('public/race-car-lod.bin'));
+const lod=compressed.buffer.slice(compressed.byteOffset,compressed.byteOffset+compressed.byteLength);
+context.mobileLod=lod;
+vm.runInContext('ai.useMercedes(car,sc,true,mobileLod)',context);
+assert(vm.runInContext('ai.parts[0].mesh.geometry.index.count < car.children[0].children[0].children[0].geometry.index.count',context),'Mobile NPCs use a reduced-triangle Mercedes LOD');
 console.log('Race smoke passed: model load, weather/halo, start lights, throttle, pause/resume and exit.');
