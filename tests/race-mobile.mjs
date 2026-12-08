@@ -59,4 +59,6 @@ assert.notEqual(vm.runInContext('h',ctx),oldHeading,'Left steers while gas is he
 assert(vm.runInContext('Math.abs(cam.position.y-car.localToWorld(new V3(0,.84,.1)).y)',ctx)<.05,'Mobile cockpit keeps the desktop wheel-height camera');
 touch('touchend',[second]);assert.equal(vm.runInContext('touchK.w',ctx),1,'Lifting left does not release gas');
 touch('touchcancel',[first]);assert.equal(vm.runInContext('touchK.w||touchK.a',ctx),0,'Cancelled touches release cleanly');
+for(const fn of listeners.message||[])fn({origin:'http://localhost',data:{type:'race-config',settings:{multiplayer:{self:'first',host:'first',npcs:false,laps:1,startAt:Date.now()+65000,players:[{id:'first',name:'FIRST'},{id:'second',name:'SECOND'}]}}}});
+assert.equal(vm.runInContext('remoteMeshes.length',ctx),3,'Mobile peers use three simple instanced car parts, not the full desktop model');
 console.log('Mobile race passed: reduced geometry, wheel-height cockpit, simultaneous gas/steer and independent release.');

@@ -12,10 +12,10 @@ async function supabase(path,token){
 async function authenticate(token){
  const user=await supabase('/auth/v1/user',token);
  if(!user?.id)throw Error('Invalid account');
- const rows=await supabase(`/rest/v1/racer_profiles?select=id,display_name,racing_number&id=eq.${encodeURIComponent(user.id)}&limit=1`,token);
+ const rows=await supabase(`/rest/v1/racer_profiles?select=id,display_name,racing_number,username&id=eq.${encodeURIComponent(user.id)}&limit=1`,token);
  const profile=rows[0];if(!profile||profile.id!==user.id)throw Error('Complete your racer profile first');
  const friends=await supabase(`/rest/v1/racer_friends?select=friend_id&user_id=eq.${encodeURIComponent(user.id)}`,token);
- return {id:user.id,name:profile.display_name,number:profile.racing_number,friends:friends.map(row=>row.friend_id)};
+ return {id:user.id,name:profile.display_name,number:profile.racing_number,username:profile.username,friends:friends.map(row=>row.friend_id)};
 }
 async function friendship(token,id,friend){
  const rows=await supabase(`/rest/v1/racer_friends?select=friend_id&user_id=eq.${encodeURIComponent(id)}&friend_id=eq.${encodeURIComponent(friend)}&limit=1`,token);
