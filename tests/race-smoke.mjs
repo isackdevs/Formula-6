@@ -44,6 +44,14 @@ vm.runInContext(fs.readFileSync('public/race.js','utf8'),context);
 await new Promise(resolve=>setTimeout(resolve,500));
 assert(messages.some(m=>m.type==='race-ready'),'Track and car must finish loading');
 assert.equal(vm.runInContext('ready',context),true);
+assert.equal(vm.runInContext('carDecals.visible',context),false,
+  'Cockpit camera must not project mirrored car sponsorship over the grandstand');
+assert.equal(vm.runInContext('sc.children.find(child=>child.isGroup && child!==car).children.length',context),
+  vm.runInContext('TM.groups.length-21',context),
+  'All branded trackside sign meshes must be omitted');
+let idleFrames=frames.length;
+for(let i=0;i<5;i++)frames.shift()(i*16);
+assert.equal(frames.length,idleFrames,'Waiting race must not schedule extra animation loops');
 const message=data=>(listeners.message||[]).forEach(fn=>fn({origin:box.location.origin,data}));
 message({type:'race-config',settings:{weather:2,halo:false,volume:.4}});
 assert.equal(vm.runInContext('rain.visible',context),true);
@@ -56,6 +64,10 @@ step(180);
 assert.equal(vm.runInContext('v',context),0,'Car must not move while lights are red');
 step(210);
 assert.equal(vm.runInContext('state',context),'run');
+element('touchCamera').dispatch('click');step(1);
+assert.equal(vm.runInContext('carDecals.visible',context),true,'Chase camera retains car livery');
+element('touchCamera').dispatch('click');step(1);
+assert.equal(vm.runInContext('carDecals.visible',context),false,'Cockpit camera hides oversized decals');
 listeners.keydown[0]({key:'w',preventDefault(){}});step(60);
 assert(vm.runInContext('v',context)>0,'Throttle should move car after lights out');
 listeners.keyup[0]({key:'w'});

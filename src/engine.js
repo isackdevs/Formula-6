@@ -14,9 +14,12 @@ const VIDS={play:playVid,menu:menuVid,settings:settingsVid};
 export function mountFormula6(root){
 const VW=1122,VH=792,P=(x,y)=>[x-VW/2,VH/2-y];
 const cv=root.querySelector('#c'),hint=root.querySelector('#hint'),backBtn=root.querySelector('#back');
-const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
-// Cap internal canvas resolution; full-DPR aerial rendering overwhelms mobile GPUs.
-renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1:1.25));
+const coarsePointer=matchMedia('(pointer:coarse)').matches;
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:!coarsePointer,powerPreference:'high-performance'});
+// Keep the aerial view in the GPU budget, especially on high-DPI phones.
+const maxAerialScale=coarsePointer?.8:1.1;
+let aerialScale=Math.min(devicePixelRatio,maxAerialScale);
+renderer.setPixelRatio(aerialScale);
 const scene=new THREE.Scene(),cam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
 
 const bgU={t:{value:0},res:{value:new THREE.Vector2(1,1)},px:{value:0}};
@@ -166,7 +169,8 @@ listen(menu.v,'ended',()=>{});
 
 let S=1,mx=-1e4,my=-1e4,sel=-1,kbd=false,par=0,drag=false;
 let flyover=null,flyoverPromise=null,flyoverStart=0,lastAerialRender=0,sequence='idle';
-const aerialFrameMs=matchMedia('(pointer:coarse)').matches?32:16;
+let aerialFrameMs=coarsePointer?33:20;
+let slowAerialFrames=0;
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);
  cam.left=-w/2;cam.right=w/2;cam.top=h/2;cam.bottom=-h/2;cam.updateProjectionMatrix();
  S=Math.min(w/VW,h/VH)*1.02;[menu,sett].forEach(s=>s.stage.scale.setScalar(S));plays.stage.scale.setScalar(S*PSC);startG.scale.setScalar(S);dim.scale.set(w,h,1);bgU.res.value.set(w,h);flyover?.resize(w,h);}
@@ -259,6 +263,8 @@ function startLoading(){
   if(sequence!=='idle')return;
   sequence='loading';
   [menu.v,sett.v,plays.v].forEach(v=>v.pause());
+  raceReady=false;
+  raceFrame.src='/race.html'; // Load the race during the loading bar, not over either cinematic.
   prepareFlyover();
   loadScr.style.display='flex';
   loadScr.style.opacity='0';
@@ -357,8 +363,7 @@ function beginGridVideo(){
   if(sequence!=='flyover')return;
   sequence='gridStarting';
   gridVid.currentTime=0;
-  raceReady=false;
-  raceFrame.src='/race.html'; // Preload the circuit and car while the grid film plays.
+  if(!raceFrame.getAttribute('src'))raceFrame.src='/race.html';
   gridScr.style.display='flex';
   gridScr.style.opacity='0';
   const reveal=()=>{
@@ -366,7 +371,11 @@ function beginGridVideo(){
     raf(()=>{gridScr.style.opacity='1';});
     later(()=>{if(sequence==='gridStarting')sequence='gridVideo';},900);
   };
-  gridVid.play().then(reveal).catch(error=>{
+  gridVid.play().then(()=>{
+    if('requestVideoFrameCallback' in gridVid)gridVid.requestVideoFrameCallback(reveal);
+    else if(gridVid.readyState>=2)reveal();
+    else listen(gridVid,'loadeddata',reveal,{once:true});
+  }).catch(error=>{
     console.error('Starting-grid video could not play',error);
     gridScr.style.display='none';
     beginRaceTransition();
@@ -442,9 +451,23 @@ function frame(now){
   const elapsed=now-flyoverStart;
   flyover.update(elapsed/1000);
   if(sequence==='flyover'&&elapsed>=15000)beginGridVideo();
-  if((sequence!=='raceStarting'||gridScr.style.display==='none')&&now-lastAerialRender>=aerialFrameMs){
+  // Once the grid film is on screen, freeze the aerial renderer entirely.
+  // Rendering two WebGL scenes while decoding video caused dropped grid frames.
+  if((sequence==='flyover'||(sequence==='gridStarting'&&gridScr.style.opacity==='0'))&&now-lastAerialRender>=aerialFrameMs){
+    const before=performance.now();
     renderer.render(flyover.scene,flyover.camera);
+    const renderMs=performance.now()-before;
     lastAerialRender=now;
+    if(sequence==='flyover'&&coarsePointer){
+      slowAerialFrames=renderMs>20?slowAerialFrames+1:Math.max(0,slowAerialFrames-1);
+      if(slowAerialFrames>=8){
+        aerialScale=Math.max(.55,Math.round((aerialScale-.1)*100)/100);
+        renderer.setPixelRatio(aerialScale);
+        resize();
+        aerialFrameMs=Math.min(50,aerialFrameMs+4);
+        slowAerialFrames=0;
+      }
+    }
   }
   raf(frame);
   return;
