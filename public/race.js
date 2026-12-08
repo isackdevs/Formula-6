@@ -7,7 +7,7 @@ let rsc=touchDisplay?.95:1;const minScale=touchDisplay?.85:.8;
 const sc=new THREE.Scene();sc.fog=new THREE.Fog(0xcfe6f2,500,4500);
 const cam=new THREE.PerspectiveCamera(72,1,.3,5200);
 const settings={weather:0,halo:true,volume:.7,difficulty:'normal',playerName:'YOU'};
-let haloMesh=null,haloMast=null,pausedFrom=null;
+let haloMesh=null,haloMast=null,haloDetails=[],pausedFrom=null;
 function rs(){ren.setPixelRatio(BASE*rsc);ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rs);rs();
 sc.add(new THREE.HemisphereLight(0xcfe8ff,0x6a8a55,.9));const sun=new THREE.DirectionalLight(0xfff1d6,.8);sun.position.set(300,500,200);sc.add(sun);
 const pts=CL.x.map((x,i)=>({x,z:CL.z[i]})),T=pts.map((p,i)=>{const a=pts[(i+1)%N],b=pts[(i-1+N)%N],dx=a.x-b.x,dz=a.z-b.z,l=Math.hypot(dx,dz);return[dx/l,dz/l]}),R=T.map(t=>[-t[1],t[0]]),ht=i=>Math.atan2(T[i][0],T[i][1]);
@@ -31,12 +31,12 @@ for(let i=0;i<g.n;i++){for(let k=0;k<3;k++)p[i*3+k]=g.pm[k]+(P[i*3+k]+32768)*g.p
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p,3));geo.setAttribute('uv',new THREE.BufferAttribute(u,2));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeVertexNormals();return geo}
 // Split the centre mast and its small surrounding brackets from the detail
 // material. Narrow bounds left floating fragments when Halo was switched off.
-function splitHaloMast(geo){
+function splitHaloMast(geo,detail=false){
  const uv=geo.attributes.position,normal=geo.attributes.normal,tex=geo.attributes.uv,index=geo.index.array;
  const body=[],mast=[];
  for(let i=0;i<index.length;i+=3){
   const ids=[index[i],index[i+1],index[i+2]];
-  const isMast=ids.every(j=>Math.abs(uv.getX(j))<.18&&uv.getZ(j)>1.10&&uv.getZ(j)<1.90&&uv.getY(j)>.62&&uv.getY(j)<1.12);
+  const isMast=ids.some(j=>Math.abs(uv.getX(j))<(detail?.25:.22)&&uv.getZ(j)>(detail?.34:1.05)&&uv.getZ(j)<(detail?1.15:1.95)&&uv.getY(j)>(detail?.63:.60)&&uv.getY(j)<1.15);
   (isMast?mast:body).push(...ids);
  }
  if(!mast.length)return null;
@@ -56,16 +56,21 @@ const [tb,cb]=await Promise.all([inflate(TB),inflate(CB)]),tx=await Promise.all(
 const lod=touchDisplay?await fetch('/race-car-lod.bin').then(r=>{if(!r.ok)throw Error('No mobile LOD');return r.arrayBuffer()}).then(b=>new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).catch(()=>null):null;
 const tg=new THREE.Group();tg.position.y=-Y0;sc.add(tg);
 // The source model contains giant reversed/hovering sponsor billboards.
-// Keep the circuit, kerbs and scenery, but omit branded sign meshes.
+// Keep the circuit, kerbs and scenery, but omit detached gantry fixtures
+// (atlas 1) and branded sign meshes that float in cockpit view.
 // Include the small grandstand/trackside PETRONAS panels (69), which were
 // missed by the first pass because their texture is earlier in the atlas.
-const raceSignMaterials=new Set([15,16,17,40,45,47,51,69,75,76,79,80,81,82,83,84,85,98,104,109,114]);
+const raceSignMaterials=new Set([1,15,16,17,40,45,47,51,69,75,76,79,80,81,82,83,84,85,98,104,109,114]);
 for(const g of TM.groups){
  if(raceSignMaterials.has(g.m))continue;
  tg.add(new THREE.Mesh(mkGeo(tb,g),mat(TM.mats[g.m],tx)));
 }
 for(const [pi,p] of CM.parts.entries()){const g=new THREE.Group(),inn=new THREE.Group();g.position.set(p.o[0],p.o[1],p.o[2]);g.userData.partName=p.name;g.add(inn);
 for(const [gi,gr] of p.groups.entries()){const m=CM.mats[gr.m],geo=mkGeo(cb,gr);let mt;if(m.n.indexOf('generics_lcd')==0){fixLCD(geo);mt=new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide})}else mt=mat(m,cx,1);const mesh=new THREE.Mesh(geo,mt);mesh.userData.lodKey=`${pi}:${gi}`;mesh.userData.materialName=m.n;inn.add(mesh);
+if(p.name==='body'&&['generics.007','mercedes_carbon3.007'].includes(m.n)){
+ const bits=splitHaloMast(geo,true);
+ if(bits){const part=new THREE.Mesh(bits,mt);part.userData.haloPart=true;part.userData.materialName=m.n;inn.add(part);haloDetails.push(part)}
+}
 if(p.name==='body'&&m.n==='mercedes_detail.007'){
  const mast=splitHaloMast(geo);
  if(mast){haloMast=new THREE.Mesh(mast,mt);haloMast.userData.haloPart=true;inn.add(haloMast)}
@@ -97,7 +102,6 @@ osc=AC.createOscillator();osc.type='sawtooth';osc.frequency.value=90;osc.connect
 const sm=(p,v)=>p.setTargetAtTime(v,AC.currentTime,.04);
 function beep(f,d,vol){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(mg);o.start();o.stop(AC.currentTime+d)}
 function burst(t,f,q,d,vol,dl){if(!AC||!NZ.buf)return;const s=AC.createBufferSource();s.buffer=NZ.buf;const fl=AC.createBiquadFilter();fl.type=t;fl.frequency.value=f;fl.Q.value=q;const g=AC.createGain(),t0=AC.currentTime+(dl||0);g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);s.connect(fl);fl.connect(g);g.connect(mg);s.start(t0,Math.random());s.stop(t0+d)}
-function thud(k){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(35,t+.4);g.gain.setValueAtTime(.7*k,t);g.gain.exponentialRampToValueAtTime(.001,t+.45);o.connect(g);g.connect(mg);o.start();o.stop(t+.5);burst('bandpass',700,.8,.3,.5*k)}
 function chime(b){beep(880,.25,.15);setTimeout(()=>beep(b?1760:1320,.4,.15),140)}
 function crackle(){for(let i=0;i<3+(Math.random()*3|0);i++)burst('lowpass',700+Math.random()*500,1,.06,.35,i*.07+Math.random()*.05)}
 function audioUpdate(dt,thr,brk,rpm,g,yaw){if(!AC||!osc)return;const on=(state==='count'||state==='run')&&!mute;
@@ -177,7 +181,7 @@ const oldX=px,oldZ=pz;
 px+=Math.sin(h)*v*dt;pz+=Math.cos(h)*v*dt;lat=near(px,pz);
 edge=lat>0?lat-CL.hr[idx]:-lat-CL.hl[idx];
 const ab=Math.abs(lat),lim=lat>0?CL.wr[idx]:CL.wl[idx];
-if(ab>lim){const s=Math.sign(lat),d=ab-lim;px-=R[idx][0]*s*d;pz-=R[idx][1]*s*d;if(!hit){hit=true;thud(Math.min(1,v/55));v*=.82;shake=1}let df=ht(idx)-h;df=Math.atan2(Math.sin(df),Math.cos(df));h+=df*.15}else hit=false;
+if(ab>lim){const s=Math.sign(lat),d=ab-lim;px-=R[idx][0]*s*d;pz-=R[idx][1]*s*d;if(!hit){hit=true;v*=.9;shake=.15}let df=ht(idx)-h;df=Math.atan2(Math.sin(df),Math.cos(df));h+=df*.15}else hit=false;
 {const c=Math.cos(h),s=Math.sin(h),P=(a,b)=>grd(px+s*a-c*b,pz+c*a+s*b),f1=P(1.65,.78),f2=P(1.65,-.78),r1=P(-1.78,.78),r2=P(-1.78,-.78),kk=Math.min(1,dt*12);
 py+=((f1+f2+r1+r2)/4-py)*Math.min(1,dt*30);pitch+=(Math.atan(((f1+f2)-(r1+r2))/6.86)-pitch)*kk;roll+=(Math.atan(((f2+r2)-(f1+r1))/3.12)-roll)*kk}
 spin+=v*dt/.355;
@@ -188,7 +192,7 @@ if(run){ai.update(dt,true,px,pz);const touch=ai.contact(px,pz,oldX,oldZ,v,dt);if
  px=touch.x;pz=touch.z;lat=near(px,pz);py=gy();
  // A glancing or sustained contact nudges the car but does not repeatedly
  // multiply its speed down to zero while the two bodies separate.
- if(gt-lastCarContact>.25){v*=.9;shake=.35;thud(.3);lastCarContact=gt}
+ if(gt-lastCarContact>.25){v*=.98;shake=.06;lastCarContact=gt}
 }}
 const playerMeters=(lapStart===null&&idx>N/2?-ai.length:Math.max(0,(lap||1)-1)*ai.length)+ai.distance[idx];
 timing.draw(playerMeters,gt);
@@ -226,6 +230,7 @@ function applySettings(){
  rain.visible=condition===2;
  if(haloMesh)haloMesh.visible=!!settings.halo;
  if(haloMast)haloMast.visible=!!settings.halo;
+ haloDetails.forEach(part=>part.visible=!!settings.halo);
  ai.setHaloVisible(settings.halo);
  if(mg&&AC)mg.gain.setTargetAtTime(state==='paused'?0:settings.volume,AC.currentTime,.05);
 }
