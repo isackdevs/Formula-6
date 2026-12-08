@@ -46,3 +46,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #oldSession button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 
 #multiGridIntro:not([hidden]){display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;position:absolute;inset:0;background:#0d0f18;color:#fff;text-align:center;font:800 clamp(20px,3.3vw,48px) "Trebuchet MS",system-ui,sans-serif}#multiGridIntro strong{color:#ffe600;font-size:1.4em}#multiGridIntro small{font-size:.45em;color:#dbe3dc}#multiGridIntro ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px 30px;max-width:85%}#multiGridIntro li{background:#bf1825;border:3px solid #ffe600;padding:10px 20px;border-radius:6px}#multiGridIntro p{font-size:.45em;margin:0;color:#cfdcd2}
+/* The player card in the supplied grid film is baked in. Only its name/number
+   region is replaced for a signed-in racer while that one scene is on screen. */
+#gridPlayerPlate[hidden]{display:none}
+#gridPlayerPlate{position:absolute;left:12%;top:78%;width:29%;height:13%;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:#0d0d17;color:white;opacity:0;transition:opacity .14s ease;pointer-events:none;text-align:center}
+#gridPlayerPlate.active{opacity:1}
+#gridPlayerName{max-width:100%;font:italic 900 clamp(18px,3.1vw,48px)/1 system-ui,sans-serif;letter-spacing:-.065em;white-space:nowrap;overflow:hidden;text-overflow:clip}
+#gridPlayerNumber{font:900 clamp(18px,2.9vw,43px)/1 system-ui,sans-serif;color:#5b15e8}

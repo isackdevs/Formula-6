@@ -82,15 +82,15 @@ export default function Multiplayer({root}){
  const enterLobby=kind=>{if(!profile){setEditing(true);setMessage('Complete your profile first.');return}setView(kind);setMessage('')};
  const refreshFriends=async()=>{const {data,error}=await client.from('racer_friends').select('friend_id,racer_profiles!racer_friends_friend_id_fkey(username,display_name,avatar_url)').eq('user_id',user.id);if(error)throw error;setFriends(data||[]);socket.current?.send(JSON.stringify({type:'refresh_friends'}))};
  const removeFriend=async id=>{if(!window.confirm('Remove this friend for both racers?'))return;try{const {error}=await client.rpc('remove_racer_friend',{target_friend:id});if(error)throw error;await refreshFriends();setMessage('Friend removed.')}catch(error){setMessage(error.message)}};
- useEffect(()=>{root.current?.dispatchEvent(new CustomEvent('f6-profile',{detail:profile?.display_name?timingCode(profile.display_name):'YOU'}))},[profile,root]);
+ useEffect(()=>{root.current?.dispatchEvent(new CustomEvent('f6-profile',{detail:profile?.display_name?{code:timingCode(profile.display_name),name:profile.display_name,number:profile.racing_number}:null}))},[profile,root]);
  const signIn=async()=>{setBusy(true);setMessage('');try{
   const inApp=new URLSearchParams(location.search).has('f6_android_app');
   const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:inApp?'formula6://auth/callback':location.origin+location.pathname}});
   if(error)throw error;
  }catch(error){setMessage(error.message||'Google sign-in could not start.');setBusy(false)}};
  const save=async e=>{e.preventDefault();if(!user)return;setBusy(true);setMessage('');try{
-  const name=form.display_name.trim(),username=form.username.trim().toLowerCase(),abbreviation=timingCode(name),number=Number(form.racing_number);
-  if(name.length<1||name.length>10||!(/^[a-z0-9_]{3,20}$/.test(username))||!Number.isInteger(number)||number<1||number>99)throw Error('Check display name (1–10), friend username (3–20), and racing number (1–99).');
+  const name=form.display_name,username=form.username.trim().toLowerCase(),abbreviation=timingCode(name),number=Number(form.racing_number);
+  if(!(/^[a-zA-Z0-9_]{1,10}$/.test(name))||!(/^[a-z0-9_]{3,20}$/.test(username))||!Number.isInteger(number)||number<1||number>99)throw Error('Display name must be 1–10 letters, numbers or underscores with no spaces. Check friend username (3–20) and racing number (1–99).');
   let avatar_url=profile?.avatar_url||null;
   if(picture){if(picture.size>2097152||!['image/jpeg','image/png','image/webp'].includes(picture.type))throw Error('Choose a JPG, PNG or WebP image under 2 MB.');
    const ext=picture.type.split('/')[1].replace('jpeg','jpg');const path=`${user.id}/avatar.${ext}`;
@@ -108,7 +108,7 @@ export default function Multiplayer({root}){
  const profileForm=<form className="profileForm" onSubmit={save}>
   <h2>{profile?'EDIT PROFILE':'FIRST SIGN-IN · SET UP PROFILE'}</h2>
   <label>Profile picture <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setPicture(e.target.files?.[0]||null)} /></label>
-  <label>Display name (max 10) <input required maxLength="10" value={form.display_name||''} onChange={e=>setForm({...form,display_name:e.target.value})} /></label>
+  <label>Display name (no spaces, max 10) <input required pattern="[a-zA-Z0-9_]{1,10}" title="Use letters, numbers or underscores—no spaces" maxLength="10" value={form.display_name||''} onChange={e=>setForm({...form,display_name:e.target.value})} /></label>
   <label>Friend username <input required minLength="3" maxLength="20" pattern="[a-zA-Z0-9_]{3,20}" value={form.username||''} onChange={e=>setForm({...form,username:e.target.value})} /></label>
   <label>Racing number (1–99) <input required type="number" min="1" max="99" value={form.racing_number??''} onChange={e=>setForm({...form,racing_number:e.target.value})} /></label>
   <div className="profileActions"><button disabled={busy} type="submit">SAVE PROFILE</button>{profile&&<button type="button" onClick={()=>setEditing(false)}>CANCEL</button>}</div>

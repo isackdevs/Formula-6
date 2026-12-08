@@ -268,7 +268,7 @@ if(carDecals)carDecals.visible=chase;
 drawPeers(dt);
 car.position.set(px,py+.04,pz);car.rotation.set(-pitch,h,roll);fw.forEach(w=>w.rotation.y=-st*.35);wh.forEach(w=>w.rotation.x=spin);if(sw)sw.rotation.z=st*1.6;
 const sh=(shake*.25+v/90*.01)*(Math.random()-.5);shake=Math.max(0,shake-dt*2);car.updateMatrixWorld();
-if(chase){cam.position.copy(car.localToWorld(new V3(0,2.4,-7.5)));cam.lookAt(car.localToWorld(new V3(0,.6,4)))}else{cam.position.copy(car.localToWorld(new V3(0,.84+sh*.3,.1)));cam.lookAt(car.localToWorld(new V3(sh,.8+sh,6)))}
+if(chase){cam.position.copy(car.localToWorld(new V3(0,2.4,-7.5)));cam.lookAt(car.localToWorld(new V3(0,.6,4)))}else{cam.position.copy(car.localToWorld(new V3(0,(touchDisplay?1.03:.84)+sh*.3,.1)));cam.lookAt(car.localToWorld(new V3(sh,(touchDisplay?1.05:.8)+sh,6)))}
 cam.fov=chase?65:72+v*.12;cam.updateProjectionMatrix();sky.position.copy(cam.position);
 mm.clearRect(0,0,200,130);mm.drawImage(oc,0,0);mm.fillStyle='#00e5d1';mm.beginPath();mm.arc(mx(px),mz(pz),4.5,0,6.283);mm.fill();
 mm.fillStyle='#fff';for(const bot of ai.bots){if(!bot.position)continue;mm.fillRect(mx(bot.position.x)-2,mz(bot.position.z)-2,4,4)}
@@ -339,6 +339,12 @@ function togglePause(){
   if(AC)mg.gain.setTargetAtTime(0,AC.currentTime,.04);
  }
 }
+$('timingToggle').addEventListener('click',()=>{
+ const hidden=document.body.classList.toggle('timingCollapsed');
+ $('timingToggle').textContent=hidden?'TIMING':'‹';
+ $('timingToggle').setAttribute('aria-expanded',String(!hidden));
+ $('timingToggle').setAttribute('aria-label',hidden?'Show live timing':'Hide live timing');
+});
 $('pauseButton').addEventListener('click',togglePause);
 $('pauseResume').addEventListener('click',togglePause);
 $('pauseOpenSettings').addEventListener('click',()=>{$('pauseMain').hidden=true;$('pauseSettings').hidden=false;syncSettingsUI()});

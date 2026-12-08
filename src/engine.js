@@ -96,8 +96,15 @@ function makeScreen(src,items,masks,liveAt,base=0){
  return {v,tex,stage,items,liveAt,extras:new THREE.Group()};
 }
 
-const state={vol:.7,halo:true,weather:0,difficulty:'normal',playerName:'YOU'};
-listen(root,'f6-profile',event=>{state.playerName=/^[A-Z0-9]{3}$/.test(event.detail)?event.detail:'YOU'});
+const state={vol:.7,halo:true,weather:0,difficulty:'normal',playerName:'YOU',profile:null};
+listen(root,'f6-profile',event=>{
+  const racer=event.detail;
+  state.playerName=/^[A-Z0-9]{3}$/.test(racer?.code)?racer.code:'YOU';
+  state.profile=racer?.name&&Number.isInteger(racer.number)?racer:null;
+  const plate=root.querySelector('#gridPlayerPlate');
+  plate.hidden=!state.profile;
+  if(state.profile){root.querySelector('#gridPlayerName').textContent=state.profile.name;root.querySelector('#gridPlayerNumber').textContent='#'+state.profile.number}
+});
 const difficultyControl=root.querySelector('#menuDifficulty');
 function setDifficulty(value){
  if(!['easy','normal','hard'].includes(value))return;
@@ -227,6 +234,7 @@ const cinScr=root.querySelector('#cinscr');
 const cinVid=root.querySelector('#cinvid');
 const gridScr=root.querySelector('#gridscr');
 const gridVid=root.querySelector('#gridvid');
+const gridPlayerPlate=root.querySelector('#gridPlayerPlate');
 const multiGridIntro=root.querySelector('#multiGridIntro');
 let multiplayer=null;
 const raceFrame=root.querySelector('#raceframe');
@@ -340,7 +348,7 @@ function playMultiplayerGrid(){
  multiGridIntro.replaceChildren();
  const title=document.createElement('strong');title.textContent='F6 STARTING GRID';multiGridIntro.append(title);
  const list=document.createElement('ul');
- for(const player of multiplayer.players){const item=document.createElement('li');item.textContent=player.name;list.append(item)}
+ for(const player of multiplayer.players){const item=document.createElement('li');item.textContent=`${player.name} · #${player.number}`;list.append(item)}
  multiGridIntro.append(list);
  const note=document.createElement('p');note.textContent=`${multiplayer.laps} LAP${multiplayer.laps===1?'':'S'} · ${multiplayer.npcs?`${Math.max(0,14-count)} NPCs`:'NO NPCs'}`;multiGridIntro.append(note);
  gridScr.style.display='flex';gridScr.style.opacity='0';raf(()=>gridScr.style.opacity='1');
@@ -419,6 +427,7 @@ function beginGridVideo(){
   if(sequence!=='flyover')return;
   sequence='gridStarting';
   gridLastProgressWall=Date.now();gridLastTime=0;
+  gridPlayerPlate.hidden=!state.profile;gridPlayerPlate.classList.remove('active');
   gridVid.currentTime=0;
   if(!raceFrame.getAttribute('src'))raceFrame.src='/race.html';
   gridScr.style.display='flex';
@@ -467,7 +476,7 @@ function beginRaceTransition(){
   if(!['gridVideo','gridStarting'].includes(sequence)&&!(multiplayer&&sequence==='flyover'))return;
   sequence='raceStarting';
   // Hold the final grid frame if the car/track need more time to load.
-  gridVid.pause();
+  gridVid.pause();gridPlayerPlate.classList.remove('active');
   if(raceReady)raceFrame.contentWindow?.postMessage({type:'prepare-race'},location.origin);
 }
 
@@ -491,7 +500,7 @@ function exitRace(){
   raceFrame.classList.remove('visible');
   raceFrame.style.opacity='0';
   raceFrame.removeAttribute('src'); // Stops the race animation, input and engine audio.
-  gridVid.pause();gridScr.style.display='none';
+  gridVid.pause();gridPlayerPlate.classList.remove('active');gridScr.style.display='none';
   shade.style.display='none';shade.classList.remove('active');shade.style.opacity='0';
   music.pause();music.currentTime=0;soundButton.hidden=true;
   flyoverPromise=null; // The cinematic model was disposed when the race began.
@@ -510,7 +519,7 @@ function endSequence(fadeMs){
   menu.v.play().catch(()=>{});
   hint.style.display='';
   sponsors.style.opacity='0';
-  gridVid.pause();
+  gridVid.pause();gridPlayerPlate.classList.remove('active');
   gridScr.style.display='none';
   sequence='idle';
   if(multiplayer){root.dispatchEvent(new Event('f6-multi-leave'));multiplayer=null}
@@ -562,6 +571,7 @@ function frame(now){
   return;
  }
  if(sequence==='gridVideo'){
+  gridPlayerPlate.classList.toggle('active',!!state.profile&&gridVid.currentTime>=4.35&&gridVid.currentTime<=8.9);
   if(gridVid.currentTime>gridLastTime+.08){gridLastTime=gridVid.currentTime;gridLastProgressWall=Date.now();}
   if(gridVid.duration&&gridVid.currentTime>=gridVid.duration-1.2)beginRaceTransition();
   else if(!document.hidden&&Date.now()-gridLastProgressWall>20000){
