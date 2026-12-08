@@ -5,6 +5,7 @@ const css=fs.readFileSync('src/styles.css','utf8');
 const client=fs.readFileSync('src/Multiplayer.jsx','utf8');
 const server=fs.readFileSync('server/lobby.mjs','utf8');
 assert.match(engine,/later\(playCinematic,700\)/,'Both game modes play the opening cinematic');
+assert.match(engine,/function playCinematic\(\)\{\s*if\(sequence!=='loading'\)return/,'Disconnect during loading cannot restart the cinematic');
 assert.doesNotMatch(engine,/playMultiplayerGrid|multiplayer\?10000:15000/,'Multiplayer must not skip either film or shorten the flyover');
 assert.match(engine,/if\(sequence==='flyover'&&elapsed>=15000\)beginGridVideo\(\)/,'Both modes get the full 15-second flyover and grid film');
 assert.match(engine,/if\(multiplayer\)\{buildMultiplayerRoster\(\)/,'Roster is part of the grid video');

@@ -328,6 +328,7 @@ function startLoading(){
 function runLoadingBar(){
   const DUR=4000, START=performance.now();
   function tick(now){
+    if(sequence!=='loading')return;
     const raw=Math.min((now-START)/DUR,1);
     const eased=1-Math.pow(1-raw,2);
     const pct=Math.round(eased*100);
@@ -360,6 +361,7 @@ function buildMultiplayerRoster(){
 }
 
 function playCinematic(){
+  if(sequence!=='loading')return; // A multiplayer disconnect can cancel the loading bar.
   sequence='video';
   const playback=++sequenceId;
   cinScr.style.display='flex';
