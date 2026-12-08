@@ -13,8 +13,8 @@
 /* The Play screen's cream card and olive frame, not an opaque yellow overlay.
    Artwork remains the three exact supplied images: multiply maps white paper
    to the solid cream card, while keeping every black printed mark intact. */
-.multiBackdrop{position:fixed;inset:0;z-index:110;background:rgba(30,42,34,.22);display:grid;place-items:center;padding:clamp(8px,2vh,22px);animation:multiFade .25s ease both}
-.multiPanel{box-sizing:border-box;position:relative;width:min(1120px,96vw,calc(92vh * 2000 / 1414));aspect-ratio:2000/1414;background:#6b7f5a;border-radius:clamp(20px,3vw,38px);box-shadow:0 16px 38px #0006;animation:multiEnter .4s cubic-bezier(.18,.88,.22,1.15) both}
+.multiBackdrop{position:fixed;inset:0 0 auto;height:var(--multi-visible-height,100vh);z-index:110;background:rgba(30,42,34,.22);display:flex;align-items:safe center;justify-content:center;padding:clamp(8px,2vh,22px);box-sizing:border-box;overflow-y:auto;animation:multiFade .25s ease both}
+.multiPanel{box-sizing:border-box;position:relative;flex:none;width:min(1120px,96vw,calc(var(--multi-layout-height,100vh) * .92 * 2000 / 1414));aspect-ratio:2000/1414;background:#6b7f5a;border-radius:clamp(20px,3vw,38px);box-shadow:0 16px 38px #0006;animation:multiEnter .4s cubic-bezier(.18,.88,.22,1.15) both}
 .multiSurface{position:absolute;inset:clamp(10px,1.3vw,16px);border-radius:clamp(12px,2vw,22px);overflow:hidden;background:#f6ecd9}
 .multiArtwork{width:100%;height:100%;display:block;mix-blend-mode:multiply}
 .multiClose{position:absolute;right:2%;top:2%;z-index:8;border:2px solid #6b7f5a;border-radius:50%;width:clamp(30px,3.6vw,46px);aspect-ratio:1;background:#f6ecd9;color:#10120e;font:900 clamp(19px,2.2vw,29px)/1 system-ui;cursor:pointer;box-shadow:0 2px 8px #0004;transition:transform .18s,background .18s}
