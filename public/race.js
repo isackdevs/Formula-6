@@ -68,7 +68,9 @@ for(const g of TM.groups){
 }
 for(const [pi,p] of CM.parts.entries()){const g=new THREE.Group(),inn=new THREE.Group();g.position.set(p.o[0],p.o[1],p.o[2]);g.userData.partName=p.name;g.add(inn);
 for(const [gi,gr] of p.groups.entries()){const m=CM.mats[gr.m],geo=mkGeo(cb,gr);let mt;if(m.n.indexOf('generics_lcd')==0){fixLCD(geo);mt=new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide})}else mt=mat(m,cx,1);const mesh=new THREE.Mesh(geo,mt);mesh.userData.lodKey=`${pi}:${gi}`;mesh.userData.materialName=m.n;inn.add(mesh);
-if(p.name==='body'&&['generics.007','mercedes_carbon3.007'].includes(m.n)){
+if(p.name==='body'&&['generics.007','mercedes_carbon3.007','mercedes_carbon1.007'].includes(m.n)){
+ // The carbon1 material also contains three tiny halo fasteners. Leaving
+ // those in the body mesh makes them float alone when the arch is hidden.
  const bits=splitHaloMast(geo,true);
  if(bits){const part=new THREE.Mesh(bits,mt);part.userData.haloPart=true;part.userData.materialName=m.n;inn.add(part);haloDetails.push(part)}
 }

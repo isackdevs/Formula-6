@@ -79,6 +79,10 @@ assert(vm.runInContext('haloMast?.geometry.index.count',context)>0,'Remaining ma
 assert.equal(vm.runInContext('haloMast.visible',context),false,'Halo off hides the mast too');
 assert(vm.runInContext('haloDetails.length',context)>=2,'Centre cockpit fragments are separated from body materials');
 assert.equal(vm.runInContext('haloDetails.every(mesh=>!mesh.visible)',context),true,'Halo off hides cockpit fragments as well');
+assert(vm.runInContext("haloDetails.some(mesh=>mesh.userData.materialName==='mercedes_carbon1.007')",context),
+  'Halo carbon fasteners must be separate from the permanent car body');
+assert(vm.runInContext("car.children[0].children[0].children.filter(mesh=>mesh.userData.materialName==='mercedes_carbon1.007'&&mesh.userData.haloPart).every(mesh=>!mesh.visible)",context),
+  'The halo-off setting must hide the previously detached carbon fasteners');
 assert(vm.runInContext('ai.haloParts.length',context)>=2,'NPC halo includes both painted shell and mast');
 assert.equal(vm.runInContext('ai.haloParts.every(mesh=>!mesh.visible)',context),true,'Halo off also hides every NPC halo remnant');
 message({type:'prepare-race'});
