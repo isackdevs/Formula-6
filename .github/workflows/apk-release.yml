@@ -20,8 +20,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # GitHub's Ubuntu Android runner already provides ANDROID_HOME and sdkmanager.
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: android-actions/setup-android@v3
+        continue-on-error: true
+        with:
+          packages: ''
+      - name: Check SDK availability
+        run: |
+          if ! command -v sdkmanager >/dev/null; then
+            echo "::error file=.github/workflows/apk-release.yml::Android SDK setup did not provide sdkmanager; ANDROID_HOME=${ANDROID_HOME:-unset}; SDK_ROOT=${ANDROID_SDK_ROOT:-unset}; sdk directories: $(ls /opt/android-sdk /usr/local/lib/android/sdk /opt/android /usr/lib/android-sdk 2>&1 | head -8 | tr '\n' ' ')"
+            exit 1
+          fi
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
