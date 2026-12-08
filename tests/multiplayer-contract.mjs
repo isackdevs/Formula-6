@@ -39,6 +39,9 @@ assert.doesNotMatch(settings,/#menuDifficulty:not\(\[hidden\]\)\{[^}]*background
 assert(fs.statSync('scripts/startinggrid-source.mp4').size>1000);
 assert.notDeepEqual(fs.readFileSync('src/assets/startinggrid.mp4'),fs.readFileSync('scripts/startinggrid-source.mp4'),'Grid marker black backing is cleaned in the playback asset');
 const cleanup=fs.readFileSync('scripts/clean-grid-backing.py','utf8');
-assert.match(cleanup,/box=frame\[top:bottom,560:755\]/,'Cleanup spans the entire marker plate, not just the red bars');
-assert.match(cleanup,/775:805/,'Backdrop is sampled outside the dark plate');
+assert.match(cleanup,/box=frame\[top:bottom,560:780\]/,'Cleanup spans the entire marker plate, not just the red bars');
+assert.match(cleanup,/\(\(0,260\),\(500,h\)\)/,'Cleanup covers the horizontal shadows above and below the plate');
+assert.match(cleanup,/548:558/,'Backdrop is sampled just outside the marker plate');
+assert.match(cleanup,/780:786/,'Contaminated sample falls back to another clean strip, not the adjacent 2TH label');
+assert.match(cleanup,/1080:1095/,'Two contaminated strips fall back away from central titles');
 console.log('Multiplayer panel, sequence visibility, Settings placement and cleaned grid film passed.');
