@@ -79,7 +79,7 @@ const RaceAI=(()=>{
   // source geometry/material is shared; one InstancedMesh draws each detail for
   // all 13 opponents. Skip cockpit LCD, steering wheel and stray sponsor atlas.
   useMercedes(car,scene,mobile,lod){
-   this.dispose(scene);this.parts=[];
+   this.dispose(scene);this.parts=[];this.haloParts=[];
    const THREE=this.THREE, count=this.bots.length;
    for(const group of car.children){
     if(group.userData.partName==='sw')continue; // hidden cockpit steering wheel
@@ -88,7 +88,7 @@ const RaceAI=(()=>{
     if(!inside)continue;
     for(const source of inside.children){
      if(!source.isMesh||!source.visible||source.material.map?.image?.width===512&&source.material.map?.image?.height===300)continue;
-     if(source.material.transparent && source.material.depthWrite===false)continue; // decals near plane
+     if(source.userData.materialName==='mercedes_decals.005')continue; // oversized sponsor atlas near cockpit
      // Keep full silhouette and wheel shapes on mobile; discard small accessory
      // triangles only when necessary to stay within the mobile GPU budget.
      if(mobile && source.geometry.index?.count<24)continue;
@@ -102,10 +102,12 @@ const RaceAI=(()=>{
      const mesh=new THREE.InstancedMesh(geometry,source.material,count);
      mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
      scene.add(mesh);this.parts.push({mesh,transforms:[offset],shared:true,ownGeometry:geometry!==source.geometry});
+     if(source.userData.haloPart)this.haloParts.push(mesh);
     }
    }
    this.placeAll();
   }
+  setHaloVisible(enabled){for(const mesh of this.haloParts||[])mesh.visible=!!enabled}
   // Resolve contact in the XZ plane after movement. Project onto the swept
   // player segment as well as the current position so a fast car cannot tunnel.
   contact(px,pz,oldX,oldZ,speed,dt){

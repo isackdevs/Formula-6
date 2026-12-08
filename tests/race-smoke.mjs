@@ -59,6 +59,7 @@ assert.match(fs.readFileSync('public/race.css','utf8'),/url\('\/timing-tower\.pn
 assert.equal(vm.runInContext('ai.parts.every(part=>part.mesh.isInstancedMesh)',context),true,'NPCs share efficient instanced car geometry');
 assert(vm.runInContext('ai.parts.length',context)>20,'NPCs reuse the actual multi-part Mercedes source model');
 assert.equal(vm.runInContext('ai.parts[0].mesh.geometry === car.children[0].children[0].children[0].geometry',context),true,'NPC geometry must be shared with the player car');
+assert(vm.runInContext('ai.parts.some(part=>part.mesh.material === car.children[0].children[0].children[2].material)',context),'Mercedes NPCs must include carbon body panels, not just detached wheels');
 assert.equal(vm.runInContext('carDecals.visible',context),false,
   'Cockpit camera must not project mirrored car sponsorship over the grandstand');
 assert.equal(vm.runInContext('sc.children.find(child=>child.isGroup && child!==car).children.length',context),
@@ -73,6 +74,8 @@ assert.equal(vm.runInContext('rain.visible',context),true);
 assert.equal(vm.runInContext('haloMesh?.visible',context),false);
 assert(vm.runInContext('haloMast?.geometry.index.count',context)>0,'Remaining mast geometry is separated');
 assert.equal(vm.runInContext('haloMast.visible',context),false,'Halo off hides the mast too');
+assert(vm.runInContext('ai.haloParts.length',context)>=2,'NPC halo includes both painted shell and mast');
+assert.equal(vm.runInContext('ai.haloParts.every(mesh=>!mesh.visible)',context),true,'Halo off also hides every NPC halo remnant');
 message({type:'prepare-race'});
 assert(messages.some(m=>m.type==='race-rendered'),'First GPU frame is rendered only on host request');
 message({type:'start-race'});
@@ -125,6 +128,7 @@ assert.equal(vm.runInContext('gt',context),0,'Restart clears elapsed race time')
 assert.equal(vm.runInContext('ai.bots[0].speed',context),0,'Restart resets Mercedes field');
 step(400);element('pauseButton').dispatch('click');element('pauseExit').dispatch('click');
 assert(messages.some(m=>m.type==='race-exit'));
+assert.match(fs.readFileSync('public/race.js','utf8'),/if\(gt-lastCarContact>\.25\)\{v\*=\.9/,'Contact must retain most of the player speed and throttle repeated impacts');
 const contact=vm.runInContext('ai.contact(ai.bots[0].position.x,ai.bots[0].position.z,ai.bots[0].position.x,ai.bots[0].position.z,70,.016)',context);
 assert(contact.collision,'Player and Mercedes NPCs must physically contact');
 assert(Math.hypot(contact.x-vm.runInContext('ai.bots[0].position.x',context),contact.z-vm.runInContext('ai.bots[0].position.z',context))>=2.6,'Cars must separate instead of phasing through');

@@ -29,14 +29,14 @@ const loadTex=uri=>new Promise(r=>{const t=new THREE.Texture(),im=new Image();t.
 function mkGeo(ab,g){const P=new Int16Array(ab,g.o[0],g.n*3),U=new Int16Array(ab,g.o[1],g.n*2),I=g.i32?new Uint32Array(ab,g.o[2],g.t*3):new Uint16Array(ab,g.o[2],g.t*3),p=new Float32Array(g.n*3),u=new Float32Array(g.n*2);
 for(let i=0;i<g.n;i++){for(let k=0;k<3;k++)p[i*3+k]=g.pm[k]+(P[i*3+k]+32768)*g.ps[k];for(let k=0;k<2;k++)u[i*2+k]=g.um[k]+(U[i*2+k]+32768)*g.us[k]}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p,3));geo.setAttribute('uv',new THREE.BufferAttribute(u,2));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeVertexNormals();return geo}
-// Split the thin centre mast from the detail material. It otherwise remains
-// visible after the main halo material is switched off (seen above the nose).
+// Split the centre mast and its small surrounding brackets from the detail
+// material. Narrow bounds left floating fragments when Halo was switched off.
 function splitHaloMast(geo){
  const uv=geo.attributes.position,normal=geo.attributes.normal,tex=geo.attributes.uv,index=geo.index.array;
  const body=[],mast=[];
  for(let i=0;i<index.length;i+=3){
   const ids=[index[i],index[i+1],index[i+2]];
-  const isMast=ids.every(j=>Math.abs(uv.getX(j))<.045&&uv.getZ(j)>1.30&&uv.getZ(j)<1.75&&uv.getY(j)>.60&&uv.getY(j)<.95);
+  const isMast=ids.every(j=>Math.abs(uv.getX(j))<.18&&uv.getZ(j)>1.10&&uv.getZ(j)<1.90&&uv.getY(j)>.62&&uv.getY(j)<1.12);
   (isMast?mast:body).push(...ids);
  }
  if(!mast.length)return null;
@@ -65,17 +65,17 @@ for(const g of TM.groups){
  tg.add(new THREE.Mesh(mkGeo(tb,g),mat(TM.mats[g.m],tx)));
 }
 for(const [pi,p] of CM.parts.entries()){const g=new THREE.Group(),inn=new THREE.Group();g.position.set(p.o[0],p.o[1],p.o[2]);g.userData.partName=p.name;g.add(inn);
-for(const [gi,gr] of p.groups.entries()){const m=CM.mats[gr.m],geo=mkGeo(cb,gr);let mt;if(m.n.indexOf('generics_lcd')==0){fixLCD(geo);mt=new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide})}else mt=mat(m,cx,1);const mesh=new THREE.Mesh(geo,mt);mesh.userData.lodKey=`${pi}:${gi}`;inn.add(mesh);
+for(const [gi,gr] of p.groups.entries()){const m=CM.mats[gr.m],geo=mkGeo(cb,gr);let mt;if(m.n.indexOf('generics_lcd')==0){fixLCD(geo);mt=new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide})}else mt=mat(m,cx,1);const mesh=new THREE.Mesh(geo,mt);mesh.userData.lodKey=`${pi}:${gi}`;mesh.userData.materialName=m.n;inn.add(mesh);
 if(p.name==='body'&&m.n==='mercedes_detail.007'){
  const mast=splitHaloMast(geo);
- if(mast){haloMast=new THREE.Mesh(mast,mt);inn.add(haloMast)}
+ if(mast){haloMast=new THREE.Mesh(mast,mt);haloMast.userData.haloPart=true;inn.add(haloMast)}
 }
 if(p.name==='body'&&m.n==='mercedes_decals.005'){
  // This atlas crosses the cockpit near-plane: in first person its sponsorship
  // projects across the grandstand as giant, mirrored floating text.
  carDecals=mesh;mesh.visible=false;
 }
-if(p.name==='body'&&m.n==='mercedes_paint2.007')haloMesh=mesh;}
+if(p.name==='body'&&m.n==='mercedes_paint2.007'){haloMesh=mesh;mesh.userData.haloPart=true}}
 car.add(g);if(p.name[0]=='w'){wh.push(inn);if(p.o[2]>0)fw.push(g)}if(p.name=='sw')sw=g}
 ai.useMercedes(car,sc,touchDisplay,lod);
 ready=true;applySettings();update(0);
@@ -110,7 +110,7 @@ const sl=Math.abs(yaw)*v,sq=Math.max(Math.max(0,Math.min(1,(sl/26-.7)/.3)),brk>.
 sm(NZ.sq.g.gain,on?sq*.16:0);sm(NZ.sq.fl.frequency,1500+v*9);sm(NZ.rb.g.gain,on&&onK?Math.min(1,v/60)*.7:0);sm(NZ.rb.s.playbackRate,.5+v/70);sm(NZ.gv.g.gain,on&&onG?Math.min(1,v/60)*.5:0);
 sm(NZ.wd.g.gain,on?Math.pow(v/95,2)*.2:0);sm(NZ.wd.fl.frequency,400+v*9)}
 /* game */
-let tpv=0,bpv=0,state='waiting',cd=0,gt=0,v=0,h=0,px=0,pz=0,py=0,pitch=0,roll=0,st=0,idx=0,lat=0,edge=0,spin=0,lap=0,lapStart=null,best=null,last=null,half=false,hit=false,chase=false,shake=0,ft,fr=0;
+let tpv=0,bpv=0,state='waiting',cd=0,gt=0,v=0,h=0,px=0,pz=0,py=0,pitch=0,roll=0,st=0,idx=0,lat=0,edge=0,spin=0,lap=0,lapStart=null,best=null,last=null,half=false,hit=false,chase=false,shake=0,ft,fr=0,lastCarContact=-10;
 const K={},touchK={},fmt=t=>(t/60|0)+':'+(t%60).toFixed(3).padStart(6,'0');
 function grd(x,z){let j=idx,b=1e18;for(let k=-6;k<=6;k++){const i=(idx+k+N)%N,dx=x-pts[i].x,dz=z-pts[i].z,d=dx*dx+dz*dz;if(d<b){b=d;j=i}}
 const l=(x-pts[j].x)*R[j][0]+(z-pts[j].z)*R[j][1],al=((x-pts[j].x)*T[j][0]+(z-pts[j].z)*T[j][1])/5,j2=(al>=0?j+1:j-1+N)%N,t=Math.min(1,Math.abs(al));return hl(j,l)*(1-t)+hl(j2,l)*t-Y0}
@@ -177,14 +177,19 @@ const oldX=px,oldZ=pz;
 px+=Math.sin(h)*v*dt;pz+=Math.cos(h)*v*dt;lat=near(px,pz);
 edge=lat>0?lat-CL.hr[idx]:-lat-CL.hl[idx];
 const ab=Math.abs(lat),lim=lat>0?CL.wr[idx]:CL.wl[idx];
-if(ab>lim){const s=Math.sign(lat),d=ab-lim;px-=R[idx][0]*s*d;pz-=R[idx][1]*s*d;if(!hit){hit=true;thud(Math.min(1,v/55));v*=.4;shake=1}let df=ht(idx)-h;df=Math.atan2(Math.sin(df),Math.cos(df));h+=df*.15}else hit=false;
+if(ab>lim){const s=Math.sign(lat),d=ab-lim;px-=R[idx][0]*s*d;pz-=R[idx][1]*s*d;if(!hit){hit=true;thud(Math.min(1,v/55));v*=.82;shake=1}let df=ht(idx)-h;df=Math.atan2(Math.sin(df),Math.cos(df));h+=df*.15}else hit=false;
 {const c=Math.cos(h),s=Math.sin(h),P=(a,b)=>grd(px+s*a-c*b,pz+c*a+s*b),f1=P(1.65,.78),f2=P(1.65,-.78),r1=P(-1.78,.78),r2=P(-1.78,-.78),kk=Math.min(1,dt*12);
 py+=((f1+f2+r1+r2)/4-py)*Math.min(1,dt*30);pitch+=(Math.atan(((f1+f2)-(r1+r2))/6.86)-pitch)*kk;roll+=(Math.atan(((f2+r2)-(f1+r1))/3.12)-roll)*kk}
 spin+=v*dt/.355;
 const g=Math.min(8,Math.floor(v/11.5)+1),rpm=Math.min(1,.45+(v-(g-1)*11.5)/11.5*.55),kmh=Math.round(v*3.6),gs=v<.5?'N':g;
 if(fr%5==0){$('spd').textContent=kmh+' km/h';$('gr').textContent='Gear '+gs;$('lp').textContent='Lap '+(lap||'–');$('cur').textContent='Time '+fmt(lapStart!==null?gt-lapStart:0);$('lst').textContent='Last '+(last?fmt(last):'–');$('bst').textContent='Best '+(best?fmt(best):'–')}
 fr++;if(ready&&fr%3==0)drawLCD(rpm,kmh,gs);
-if(run){ai.update(dt,true,px,pz);const touch=ai.contact(px,pz,oldX,oldZ,v,dt);if(touch.collision){px=touch.x;pz=touch.z;v*=.42;shake=.8;thud(.55);lat=near(px,pz);py=gy()}}
+if(run){ai.update(dt,true,px,pz);const touch=ai.contact(px,pz,oldX,oldZ,v,dt);if(touch.collision){
+ px=touch.x;pz=touch.z;lat=near(px,pz);py=gy();
+ // A glancing or sustained contact nudges the car but does not repeatedly
+ // multiply its speed down to zero while the two bodies separate.
+ if(gt-lastCarContact>.25){v*=.9;shake=.35;thud(.3);lastCarContact=gt}
+}}
 const playerMeters=(lapStart===null&&idx>N/2?-ai.length:Math.max(0,(lap||1)-1)*ai.length)+ai.distance[idx];
 timing.draw(playerMeters,gt);
 audioUpdate(dt,thr,brk,rpm,g,yaw);
@@ -221,6 +226,7 @@ function applySettings(){
  rain.visible=condition===2;
  if(haloMesh)haloMesh.visible=!!settings.halo;
  if(haloMast)haloMast.visible=!!settings.halo;
+ ai.setHaloVisible(settings.halo);
  if(mg&&AC)mg.gain.setTargetAtTime(state==='paused'?0:settings.volume,AC.currentTime,.05);
 }
 function updateRain(dt){
@@ -267,7 +273,7 @@ $('pauseOpenSettings').addEventListener('click',()=>{$('pauseMain').hidden=true;
 $('pauseBack').addEventListener('click',()=>{$('pauseSettings').hidden=true;$('pauseMain').hidden=false});
 $('pauseRestart').addEventListener('click',()=>{
  clearInput();ai.reset();place(N-6);px-=R[idx][0]*1.8;pz-=R[idx][1]*1.8;py=gy();
- gt=0;cd=0;litN=0;lap=0;lapStart=best=last=null;half=false;edge=0;spin=0;shake=0;chase=false;
+ gt=0;cd=0;litN=0;lastCarContact=-10;lap=0;lapStart=best=last=null;half=false;edge=0;spin=0;shake=0;chase=false;
  state='count';pausedFrom=null;releaseAt=4.95+Math.random()*.85;
  $('pauseMenu').hidden=true;$('pauseSettings').hidden=true;$('pauseMain').hidden=false;
  $('lights').classList.remove('out');$('lights').style.display='flex';[...$('lights').children].forEach(l=>l.classList.remove('on'));

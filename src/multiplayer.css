@@ -22,8 +22,8 @@
 .profileForm input:focus-visible,.friendPrompt input:focus-visible{outline:3px solid #d5b200;outline-offset:2px}
 .profileActions{display:flex;gap:12px}.profileActions button,.friendPrompt button,.titleProfile button{background:#262626;color:white;border:2px solid #6b7f5a;border-radius:7px;padding:10px 16px;font:800 14px system-ui;cursor:pointer}
 .profileActions button:first-child,.friendPrompt button:first-of-type{background:#262626}.profileActions button:hover,.friendPrompt button:hover,.titleProfile button:hover,.titleProfile button:focus-visible{background:#495f39}
-.friendPrompt{position:absolute;z-index:7;inset:25% 20%;background:#f6ecd9;box-shadow:0 0 0 150vmax #0009;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:25px;color:#111;font:800 16px system-ui}
+.friendPrompt{position:absolute;z-index:7;inset:0;background:#f6ecd9;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,18px);padding:clamp(16px,5vw,65px);color:#111;font:800 clamp(16px,2.6vw,28px) system-ui}
 .titleProfile{position:fixed;z-index:30;right:15px;top:15px;display:flex;align-items:center;gap:8px;padding:6px;background:#f6ecd9;color:#111;border:5px solid #6b7f5a;border-radius:14px;box-shadow:0 4px 15px #0004;font:800 12px system-ui}
-@media(max-width:700px){.titleProfile{top:auto;bottom:35px;right:8px}.titleProfile span{display:none}.titleProfile button{font-size:10px;padding:7px}.friendPrompt{inset:12% 8%;font-size:12px;padding:12px}.multiOverlay{place-items:start;align-content:start}}
+@media(max-width:700px){.titleProfile{top:auto;bottom:35px;right:8px}.titleProfile span{display:none}.titleProfile button{font-size:10px;padding:7px}.friendPrompt{font-size:clamp(14px,3vw,20px);padding:clamp(16px,5vw,40px)}.multiOverlay{place-items:start;align-content:start}}
 @keyframes multiFade{from{opacity:0}to{opacity:1}}@keyframes multiEnter{from{opacity:0;transform:translateY(35px) scale(.9)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.multiBackdrop,.multiPanel{animation:none}.imageHit,.multiClose{transition:none}}

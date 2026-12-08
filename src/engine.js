@@ -166,7 +166,7 @@ const ticks=W.map(i=>{const g=new THREE.Group();const [cx,cy]=[468,[462,569,675]
  at(g,cx,cy,6);g.k=9;ex.add(g);return g;});
 
 const scr={menu,settings:sett,play:plays,start:{v:menu.v,items:[],liveAt:0}};let cur='start';
-function go(to){cur=to;root.dispatchEvent(new CustomEvent('f6-screen',{detail:to}));difficultyControl.hidden=to!=='settings';menu.stage.visible=to==='menu'||to==='play';sett.stage.visible=to==='settings';plays.stage.visible=to==='play';dim.visible=to==='play';popT=0;if(to==='play'){menu.items.forEach(b=>{b.h_=0;b.ring.material.opacity=0;if(b.clone)b.clone.visible=false;});plays.v.currentTime=0;plays.v.play().catch(()=>{});}else plays.v.pause();
+function go(to){cur=to;root.dispatchEvent(new CustomEvent('f6-screen',{detail:sequence==='idle'?to:'sequence'}));difficultyControl.hidden=to!=='settings';menu.stage.visible=to==='menu'||to==='play';sett.stage.visible=to==='settings';plays.stage.visible=to==='play';dim.visible=to==='play';popT=0;if(to==='play'){menu.items.forEach(b=>{b.h_=0;b.ring.material.opacity=0;if(b.clone)b.clone.visible=false;});plays.v.currentTime=0;plays.v.play().catch(()=>{});}else plays.v.pause();
  if(to==='settings'){sett.v.currentTime=0;sett.v.play().catch(()=>{});}
  else{sett.v.pause();}
  backBtn.style.display=to!=='menu'?'block':'none';sel=-1;
@@ -182,7 +182,7 @@ let aerialFrameMs=coarsePointer?33:20;
 let slowAerialFrames=0;
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);
  cam.left=-w/2;cam.right=w/2;cam.top=h/2;cam.bottom=-h/2;cam.updateProjectionMatrix();
- S=Math.min(w/VW,h/VH)*1.02;[menu,sett].forEach(s=>s.stage.scale.setScalar(S));plays.stage.scale.setScalar(S*PSC);startG.scale.setScalar(S);dim.scale.set(w,h,1);bgU.res.value.set(w,h);flyover?.resize(w,h);}
+ S=Math.min(w/VW,h/VH)*1.02;difficultyControl.style.setProperty('--settings-scale',String(S));[menu,sett].forEach(s=>s.stage.scale.setScalar(S));plays.stage.scale.setScalar(S*PSC);startG.scale.setScalar(S);dim.scale.set(w,h,1);bgU.res.value.set(w,h);flyover?.resize(w,h);}
 listen(window,'resize',resize);resize();
 
 const A=()=>scr[cur];
@@ -283,6 +283,7 @@ function prepareFlyover(){
 function startLoading(){
   if(sequence!=='idle')return;
   sequence='loading';
+  root.dispatchEvent(new CustomEvent('f6-screen',{detail:'sequence'}));
   difficultyControl.hidden=true;
   [menu.v,sett.v,plays.v].forEach(v=>v.pause());
   raceReady=false;
