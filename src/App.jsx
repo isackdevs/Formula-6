@@ -24,9 +24,10 @@ export default function App(){
     const interval=setInterval(check,45000);
     document.addEventListener('visibilitychange',onVisible);
     window.addEventListener('focus',check);
+    window.addEventListener('pageshow',check); // Also recheck sessions restored from mobile back/forward cache.
     window.addEventListener('online',check);
     check();
-    return ()=>{stopped=true;clearInterval(interval);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',check);window.removeEventListener('online',check);};
+    return ()=>{stopped=true;clearInterval(interval);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',check);window.removeEventListener('pageshow',check);window.removeEventListener('online',check);};
   },[]);
   const refresh=()=>{
     const url=new URL(window.location.href);
